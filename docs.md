@@ -1,0 +1,6 @@
+- https://www.semanticscholar.org/paper/The-dynamic-relationship-between-pupil-dilation-and-Gehmacher-Kaltenmaier/74785c9b19a0967567a90dbd61c68188aa9b3148
+- https://www.semanticscholar.org/paper/Transformer-Based-Language-Model-Surprisal-Predicts-Oh-Schuler/c04f6d98ca20c7be0da862ca2a3ccbe18febe8b9
+- https://www.semanticscholar.org/paper/A-hierarchy-of-linguistic-predictions-during-Heilbron-Armeni/4b2d04556f7d3377998f4f236b57086a1be74f23#citing-papers
+- https://www.connectedpapers.com/main/4b2d04556f7d3377998f4f236b57086a1be74f23/A-hierarchy-of-linguistic-predictions-during-natural-language-comprehension/graph
+- https://www.pnas.org/doi/abs/10.1073/pnas.2201968119
+- https://aclanthology.org/2023.findings-emnlp.128/

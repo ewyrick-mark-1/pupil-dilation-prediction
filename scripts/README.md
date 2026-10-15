@@ -1,5 +1,7 @@
 # Primary scripts
 
+This was produced with the help of Claude Code Opus 5.5 and should not be taken as final implementation, rather as verification or proof of concept. 
+
 The scripts that produced the paper's results. Run from this directory.
 Reads the corpus from `../surprisal-rt/data/` and cached checkpoint surprisal
 from `../paper-code/surp/`; uses the venv at `../surprisal-rt/.venv`.
