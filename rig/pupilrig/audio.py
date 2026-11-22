@@ -37,9 +37,11 @@ class AudioPlayer:
         if self._stream is None:
             return
         self._stopping = True
-        self._stream.stop()
-        self._stream.close()
-        self._stream = None
+        stream, self._stream = self._stream, None   # released first so a failed stop() isn't retried forever
+        try:
+            stream.stop()
+        finally:
+            stream.close()
 
     def _prepare(self, data, on_event):
         self._data, self._pos, self._on_event = data, 0, on_event

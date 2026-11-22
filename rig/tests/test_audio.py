@@ -76,3 +76,21 @@ def test_callback_exception_sets_error():
 
 def test_stop_without_stream_is_noop():
     AudioPlayer(FakeClock()).stop()
+
+
+def test_stop_is_idempotent_when_stream_stop_fails():
+    class BadStream:
+        closed = False
+
+        def stop(self):
+            raise RuntimeError("stop failed")
+
+        def close(self):
+            self.closed = True
+
+    p = AudioPlayer(FakeClock())
+    s = p._stream = BadStream()
+    with pytest.raises(RuntimeError):
+        p.stop()
+    assert s.closed
+    p.stop()   # stream already released: no-op
