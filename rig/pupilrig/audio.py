@@ -13,9 +13,31 @@ def dac_onset_ns(now_ns, current_time, dac_time):
     return now_ns + round((dac_time - current_time) * 1e9), "dac"
 
 
+def pick_output_device(devices, hostapis, wanted):
+    """Index of the output device to use, or None for sounddevice's default.
+
+    wanted: case-insensitive substring of a device name. Among matches, a WASAPI one wins.
+    No wanted: WASAPI's default output device if that host API exists. Raises ValueError when
+    `wanted` matches no output device."""
+    wasapi = next((i for i, h in enumerate(hostapis) if "WASAPI" in h["name"]), None)
+    if wanted:
+        matches = [i for i, d in enumerate(devices)
+                   if d["max_output_channels"] > 0 and wanted.lower() in d["name"].lower()]
+        if not matches:
+            raise ValueError(f"no audio output device matching {wanted!r}")
+        return next((i for i in matches if devices[i]["hostapi"] == wasapi), matches[0])
+    if wasapi is not None and hostapis[wasapi]["default_output_device"] >= 0:
+        return hostapis[wasapi]["default_output_device"]
+    return None
+
+
 class AudioPlayer:
-    def __init__(self, clock):
+    def __init__(self, clock, device_name=None):
         self._clock = clock
+        self._device_name = device_name
+        self._device = None
+        self._extra = None
+        self.info = {}   # device / host API / rate / channels, for session.json
         self._stream = None
         self._data = None
         self._loaded = None
@@ -31,7 +53,16 @@ class AudioPlayer:
         Call well before play(): decoding takes seconds and must not stall the render loop."""
         # Whole file in memory as int16: ~320 MB for 30 min stereo 44.1 kHz.
         data, samplerate = sf.read(str(path), dtype="int16", always_2d=True)
-        sd.check_output_settings(samplerate=samplerate, channels=data.shape[1], dtype="int16")
+        devices, hostapis = sd.query_devices(), sd.query_hostapis()
+        device = pick_output_device(devices, hostapis, self._device_name)
+        info = devices[device if device is not None else sd.default.device[1]]
+        self.info = {"device": info["name"], "host_api": hostapis[info["hostapi"]]["name"],
+                     "samplerate": samplerate, "channels": data.shape[1]}
+        # Shared-mode WASAPI only takes the device's mix rate unless it may convert.
+        extra = sd.WasapiSettings(auto_convert=True) if "WASAPI" in self.info["host_api"] else None
+        sd.check_output_settings(device=device, samplerate=samplerate, channels=data.shape[1],
+                                 dtype="int16", extra_settings=extra)
+        self._device, self._extra = device, extra
         self._loaded = data, samplerate
 
     def play(self, on_event):
@@ -40,8 +71,10 @@ class AudioPlayer:
         data, samplerate = self._loaded
         self._prepare(data, on_event)
         self._stream = sd.OutputStream(samplerate=samplerate, channels=data.shape[1], dtype="int16",
+                                       device=self._device, extra_settings=self._extra,
                                        callback=self._callback, finished_callback=self._finished_cb)
         self._stream.start()
+        on_event(self._clock.now_ns(), "audio_stream", f"latency={self._stream.latency}")
 
     def stop(self):
         if self._stream is None:
@@ -92,6 +125,7 @@ if __name__ == "__main__":
     t0 = clock.now_ns()
     player = AudioPlayer(clock)
     player.load(sys.argv[1])
+    print(player.info)
     player.play(lambda t, name, detail: print(f"{(t - t0) / 1e6:10.2f} ms  {name} {detail}"))
     try:
         while not player.finished and clock.now_ns() - t0 < 10e9:

@@ -34,3 +34,10 @@ def test_unknown_key_rejected(tmp_path):
     p.write_text(json.dumps({"grey_level": 100}))
     with pytest.raises(ValueError, match="grey_level"):
         load_config(p)
+
+
+def test_audio_device_setting(tmp_path):
+    assert Config().audio_device is None
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"audio_device": "Beyond"}))
+    assert load_config(p).audio_device == "Beyond"

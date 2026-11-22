@@ -5,7 +5,7 @@ import pytest
 import sounddevice as sd
 
 from fakes import FakeClock
-from pupilrig.audio import AudioPlayer, dac_onset_ns
+from pupilrig.audio import AudioPlayer, dac_onset_ns, pick_output_device
 
 
 def test_dac_onset_adds_output_latency():
@@ -107,12 +107,69 @@ def test_load_decodes_and_checks_device(tmp_path, monkeypatch):
     sf.write(str(path), np.zeros((100, 2), np.int16), 44100, subtype="PCM_16")
     seen = {}
     monkeypatch.setattr(sd, "check_output_settings", lambda **kw: seen.update(kw))
+    monkeypatch.setattr(sd, "query_devices", lambda: DEVICES)
+    monkeypatch.setattr(sd, "query_hostapis", lambda: HOSTAPIS)
     p = AudioPlayer(FakeClock())
     p.load(path)
     assert p._loaded[0].shape == (100, 2) and p._loaded[1] == 44100
-    assert seen["samplerate"] == 44100 and seen["channels"] == 2
+    assert seen["samplerate"] == 44100 and seen["channels"] == 2 and seen["device"] == 3
+    assert p.info == {"device": "Speakers (Realtek)", "host_api": "Windows WASAPI",
+                      "samplerate": 44100, "channels": 2}
 
 
 def test_load_failure_raises(tmp_path):
     with pytest.raises(Exception):
         AudioPlayer(FakeClock()).load(tmp_path / "missing.wav")
+
+
+HOSTAPIS = [{"name": "MME", "default_output_device": 1},
+            {"name": "Windows WASAPI", "default_output_device": 3}]
+DEVICES = [
+    {"name": "Mic", "hostapi": 0, "max_output_channels": 0},
+    {"name": "Speakers (Realtek)", "hostapi": 0, "max_output_channels": 2},
+    {"name": "Headset (Beyond Audio)", "hostapi": 0, "max_output_channels": 2},
+    {"name": "Speakers (Realtek)", "hostapi": 1, "max_output_channels": 2},
+    {"name": "Headset (Beyond Audio)", "hostapi": 1, "max_output_channels": 2},
+]
+
+
+def test_pick_default_is_wasapi_default_output():
+    assert pick_output_device(DEVICES, HOSTAPIS, None) == 3
+
+
+def test_pick_default_falls_back_to_sounddevice_default_without_wasapi():
+    assert pick_output_device(DEVICES[:3], HOSTAPIS[:1], None) is None
+
+
+def test_pick_by_substring_prefers_wasapi_and_ignores_case():
+    assert pick_output_device(DEVICES, HOSTAPIS, "beyond") == 4
+    assert pick_output_device(DEVICES[:3], HOSTAPIS[:1], "BEYOND") == 2
+
+
+def test_pick_ignores_input_only_devices_and_raises_when_unmatched():
+    with pytest.raises(ValueError):
+        pick_output_device(DEVICES, HOSTAPIS, "Mic")
+    with pytest.raises(ValueError):
+        pick_output_device(DEVICES, HOSTAPIS, "nonexistent")
+
+
+def test_play_logs_stream_latency(monkeypatch):
+    class FakeStream:
+        latency = 0.012
+
+        def __init__(self, **kw):
+            self.kw = kw
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(sd, "OutputStream", FakeStream)
+    clock = FakeClock()
+    clock.advance(2.0)
+    p = AudioPlayer(clock)
+    p._loaded = (np.zeros((10, 2), np.int16), 44100)
+    p._device = 3
+    events = []
+    p.play(lambda t, name, detail: events.append((t, name, detail)))
+    assert events == [(2_000_000_000, "audio_stream", "latency=0.012")]
+    assert p._stream.kw["device"] == 3

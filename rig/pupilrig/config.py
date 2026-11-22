@@ -22,6 +22,7 @@ class Config:
     default_minutes: int = 20
     mw_button_bit: int = 1         # legacy OpenVR k_EButton_ApplicationMenu = Index B
     stop_button_bit: int = 1
+    audio_device: str | None = None   # substring of an output device name; None = WASAPI default
     panel_flip_y: bool = True      # OpenVR overlay mouse y starts at the bottom
 
 

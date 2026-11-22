@@ -56,6 +56,13 @@ def open_session(sessions_dir, clock, cfg, audio_path, minutes, steamvr, display
     return folder, EventLog(folder, EYE_COLUMNS)
 
 
+def add_session_info(folder, extra):
+    path = folder / "session.json"
+    info = json.loads(path.read_text())
+    info.update(extra)
+    path.write_text(json.dumps(info, indent=2))
+
+
 class FrameTracker:
     """Turns per-frame compositor results into events. flash_on/flash_off are stamped when the
     session asks for a mode; frame_shown is stamped when a frame in that mode was accepted."""
@@ -121,7 +128,7 @@ def main(argv=None):
 
     files = find_stimuli(RIG_DIR / "stimuli")
     reader = GazeReader(view, clock, gap_s=cfg.gaze_gap_s)
-    audio = AudioPlayer(clock)
+    audio = AudioPlayer(clock, cfg.audio_device)
     session = Session(cfg, clock, vr, audio)
     reader.start()
 
@@ -159,6 +166,7 @@ def main(argv=None):
                         reader.set_sink(log.eye, log.event)
                         vr.hide_panel()
                         session.start(log, path, selector.minutes * 60)
+                        add_session_info(folder, {"audio": audio.info})
                         break
                     vr.show_panel(selector.render())
                 if session.state == SELECT:

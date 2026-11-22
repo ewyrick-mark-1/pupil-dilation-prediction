@@ -52,3 +52,10 @@ def test_frame_tracker_silent_when_not_running_and_restarts_per_session():
     assert ft.observe("err", "gray", 1, False) == []
     assert ft.observe(None, "gray", 2, False) == []
     assert ft.observe(None, "gray", 3, True) == [(3, "frame_shown", "gray")]
+
+
+def test_add_session_info_merges_into_session_json(tmp_path):
+    from pupilrig.app import add_session_info
+    (tmp_path / "session.json").write_text(json.dumps({"a": 1}))
+    add_session_info(tmp_path, {"audio": {"device": "X"}})
+    assert json.loads((tmp_path / "session.json").read_text()) == {"a": 1, "audio": {"device": "X"}}
