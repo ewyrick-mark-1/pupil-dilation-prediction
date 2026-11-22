@@ -81,6 +81,7 @@ class GazeReader(threading.Thread):
         self.latest = None
         self.last_change_ns = clock.now_ns()
         self.in_gap = False
+        self.error = None   # exception that killed the thread, if any
 
     def set_sink(self, eye, event):
         """eye(row) and event(t_ns, name, detail); pass None, None to detach."""
@@ -91,6 +92,12 @@ class GazeReader(threading.Thread):
         self.join(timeout=1.0)
 
     def run(self):
+        try:
+            self._loop()
+        except BaseException as e:   # the app loop reports it; never die silently
+            self.error = e
+
+    def _loop(self):
         last_raw = None
         while not self._stop_evt.is_set():
             raw = self._view.read()

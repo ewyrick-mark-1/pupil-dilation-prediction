@@ -186,6 +186,8 @@ def main(argv=None):
                     break
                 session.manual_stop()
 
+            if session.running and (reader.error is not None or not reader.is_alive()):
+                session.end("crash", f"gaze reader failed: {reader.error!r}")
             if session.running and now - reader.last_change_ns > cfg.gaze_lost_s * 1e9:
                 session.end("gaze_lost")
             if session.running and session.log.error is not None:

@@ -98,3 +98,25 @@ def test_check_rejects_implausible_pupil():
 
 def test_check_rejects_timestamp_far_from_wall_clock():
     assert any("wall clock" in p for p in check_samples(good_rows(), 1_795_000_100_000))
+
+
+def test_reader_stores_exception_and_exits():
+    class BadView:
+        def read(self):
+            raise OSError("view gone")
+
+    r = GazeReader(BadView(), FakeClock(), poll_s=0.001)
+    r.start()
+    wait_for(lambda: not r.is_alive())
+    assert isinstance(r.error, OSError) and "view gone" in str(r.error)
+
+
+def test_reader_stores_sink_failure():
+    def bad_eye(row):
+        raise RuntimeError("disk full")
+
+    r = GazeReader(FakeView(pack_sample(1)), FakeClock(), poll_s=0.001)
+    r.set_sink(bad_eye, lambda *a: None)
+    r.start()
+    wait_for(lambda: not r.is_alive())
+    assert "disk full" in str(r.error)
