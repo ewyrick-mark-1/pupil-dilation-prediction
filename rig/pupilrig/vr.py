@@ -63,6 +63,9 @@ class VR:
                 eye_image(w, h, proj, cfg.gray_level, cfg.dot_level, cfg.dot_radius_deg))
             self._textures["white", eye] = _texture(white_image(w, h))
         self.mode = "gray"
+        self._bounds = openvr.VRTextureBounds_t()
+        self._bounds.uMin, self._bounds.vMin = 0.0, 0.0
+        self._bounds.uMax, self._bounds.vMax = 1.0, 1.0
         self._poses = (openvr.TrackedDevicePose_t * openvr.k_unMaxTrackedDeviceCount)()
 
         self._panel = self.overlay.createOverlay("pupilrig.panel", "Pupil rig")
@@ -105,14 +108,24 @@ class VR:
 
     # -- per frame ------------------------------------------------------------
     def frame(self):
-        self.compositor.waitGetPoses(self._poses, None)
-        for eye in EYES:
-            tex = openvr.Texture_t()
-            tex.handle = self._textures[self.mode, eye]
-            tex.eType = openvr.TextureType_OpenGL
-            tex.eColorSpace = openvr.ColorSpace_Gamma
-            self.compositor.submit(eye, tex)
-        glfw.poll_events()
+        """Submit one frame. Returns None on success, or the compositor error as a string
+        (e.g. DoNotHaveFocus while the SteamVR dashboard is open). Transient errors must not
+        crash the app; real VR loss is detected via VREvent_Quit in poll()."""
+        try:
+            self.compositor.waitGetPoses(self._poses, None)
+            for eye in EYES:
+                tex = openvr.Texture_t()
+                tex.handle = self._textures[self.mode, eye]
+                tex.eType = openvr.TextureType_OpenGL
+                tex.eColorSpace = openvr.ColorSpace_Gamma
+                self.compositor.submit(eye, tex, self._bounds)
+            GL.glFlush()
+        except openvr.error_code.CompositorError as e:
+            time.sleep(0.01)   # don't busy-spin on a persistent failure
+            return str(e)
+        finally:
+            glfw.poll_events()
+        return None
 
     def poll(self):
         out = []
