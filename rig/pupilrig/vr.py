@@ -20,6 +20,30 @@ PANEL_DISTANCE_M = 1.5
 HAPTIC_US = 3000
 
 
+def _event_names(names):
+    """{event type: name} for the names this openvr build defines (e.g. SceneFocus* is absent in 2.12)."""
+    return {getattr(openvr, n): n for n in names if hasattr(openvr, n)}
+
+
+# Events that mean the rig's scene may not be what the participant sees.
+_EVENT_NAMES = _event_names((
+    "VREvent_DashboardActivated", "VREvent_DashboardDeactivated",
+    "VREvent_InputFocusCaptured", "VREvent_InputFocusReleased",
+    "VREvent_SceneFocusLost", "VREvent_SceneFocusGained"))
+# Headset proximity sensor: worn / removed. Only counted for the HMD itself.
+_HMD_EVENT_NAMES = _event_names((
+    "VREvent_TrackedDeviceUserInteractionStarted", "VREvent_TrackedDeviceUserInteractionEnded"))
+
+
+def vr_event_name(event_type, device_index):
+    """Name of an event worth logging, else None."""
+    if event_type in _EVENT_NAMES:
+        return _EVENT_NAMES[event_type]
+    if event_type in _HMD_EVENT_NAMES and device_index == openvr.k_unTrackedDeviceIndex_Hmd:
+        return _HMD_EVENT_NAMES[event_type]
+    return None
+
+
 class VRUnavailable(Exception):
     pass
 
@@ -145,6 +169,10 @@ class VR:
             if ev.eventType == openvr.VREvent_Quit:
                 self.system.acknowledgeQuit_Exiting()
                 out.append(("quit",))
+            else:
+                name = vr_event_name(ev.eventType, ev.trackedDeviceIndex)
+                if name:
+                    out.append(("vr_event", name))
         while True:
             # pyopenvr returns (has_event, event), not a bare bool
             has_event, ev = self.overlay.pollNextOverlayEvent(self._panel, ev)

@@ -141,6 +141,11 @@ def main(argv=None):
                 session.end("vr_lost")
                 break
 
+            if session.running:
+                for e in events:
+                    if e[0] == "vr_event":
+                        session.log.event(clock.now_ns(), "vr_event", e[1])
+
             if session.state == SELECT:
                 for e in events:
                     if e[0] != "click":

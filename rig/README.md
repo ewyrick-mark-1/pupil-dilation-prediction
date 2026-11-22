@@ -39,7 +39,10 @@ gray baseline → "Session saved".
   10 s), `flash_on`/`flash_off`, `audio_onset` (DAC time),
   `audio_end`/`audio_stopped`, `mind_wander`, `gaze_gap_start`/`gaze_gap_end`,
   `vr_frame_error` (SteamVR compositor refused a frame, e.g. dashboard open;
-  first of each streak), `error`, `session_end` (detail = end reason).
+  first of each streak) / `vr_frame_ok` (streak ended), `vr_event` (detail =
+  OpenVR event: `VREvent_DashboardActivated`/`Deactivated`,
+  `VREvent_InputFocusCaptured`/`Released`, and `VREvent_TrackedDeviceUserInteractionStarted`/
+  `Ended` for the headset = worn / removed), `error`, `session_end` (detail = end reason).
 - `session.json`: audio file + SHA-256, settings, rig commit, start time pair.
 
 ## Settings
