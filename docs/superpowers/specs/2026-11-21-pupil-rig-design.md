@@ -89,12 +89,15 @@ thread.
 ## Session flow
 
 1. **SELECT.** Headset overlay panel listing the audio files in `rig/stimuli/`,
-   session lengths of 10, 20, or 30 min or a custom value, and a Start button.
+   session lengths of 10, 20, or 30 min (with −5/+5 min buttons for a custom
+   value, 5–180 min), and a Start button.
    It is operated with the Index laser pointer. If the gaze reader has no valid
    samples, the panel shows a warning.
 2. **ADAPT, 120 s.** Uniform mid-gray field with a fixation dot. The gray level
    is set in config. Pupil logging is already running.
-3. **SYNC_FLASH.** Three full-white flashes, each 200 ms and 5 s apart. Each
+3. **SYNC_FLASH, 15 s.** Three full-white flashes, each 200 ms, starting at
+   0, 5 and 10 s, which leaves 5 s of gray after the last one so the pupil
+   recovers before audio starts. Each
    flash on and off is logged. In post, the pupillary light reflex in the
    logged data gives the end-to-end lag between camera and log.
 4. **AUDIO.** Playback with onset logged at DAC time.
@@ -102,8 +105,9 @@ thread.
      haptic pulse confirms it, and the audio does not pause. Presses within
      1 s of the previous accepted press are ignored.
    - Stop conditions, whichever happens first: the session time limit, the
-     audio ending, or a manual stop (hold left-controller menu for 2 s, or
-     Esc on the desktop).
+     audio ending, or a manual stop (hold left-controller **B** for 2 s, or
+     Esc in the rig's desktop window). Index controllers have no menu button.
+     After DONE, the same hold or Esc exits the app.
    - The time limit covers the AUDIO phase only. Adaptation, sync flashes, and
      the post-baseline add to it.
 5. **POST_BASELINE, 30 s.** Gray field with the fixation dot. Skipped after a
@@ -130,7 +134,8 @@ Each session writes to `rig/sessions/<YYYY-MM-DD_HHMMSS>/`:
   `tracker_ts_ms` can be converted to `t_ns` accurately even if the wall clock
   drifts or steps during the session), `session_end` with an
   `end_reason` of `time_limit`, `audio_end`, `manual`, `vr_lost`,
-  `gaze_lost` or `audio_error`.
+  `gaze_lost`, `audio_error` or `crash` (an unexpected exception; the log
+  is still flushed).
 - `session.json`: audio filename and SHA-256, chosen length, gray level, rig
   version (git commit), SteamVR info, the shared-memory layout format string,
   and the wall-clock start time paired with `perf_counter_ns` taken at the same
