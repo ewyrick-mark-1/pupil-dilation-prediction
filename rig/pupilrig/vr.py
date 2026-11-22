@@ -166,8 +166,10 @@ class VR:
             return "unknown"
 
     def shutdown(self):
-        openvr.shutdown()
-        glfw.terminate()
+        try:
+            openvr.shutdown()
+        finally:
+            glfw.terminate()
 
     def _hand_index(self, hand):
         role = (openvr.TrackedControllerRole_LeftHand if hand == "left"

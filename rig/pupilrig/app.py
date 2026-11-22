@@ -14,7 +14,7 @@ from .event_log import EventLog
 from .gaze_reader import (EYE_COLUMNS, FMT, NAME, GazeReader, GazeSourceMissing,
                           SharedMemoryView, check_samples, collect)
 from .selector import Selector
-from .session import DONE, SELECT, Session
+from .session import AUDIO, DONE, SELECT, Session
 
 RIG_DIR = Path(__file__).resolve().parent.parent
 AUDIO_EXTS = {".wav", ".flac", ".mp3", ".ogg"}
@@ -94,18 +94,19 @@ def main(argv=None):
 
     files = find_stimuli(RIG_DIR / "stimuli")
     reader = GazeReader(view, clock, gap_s=cfg.gaze_gap_s)
-    reader.start()
     audio = AudioPlayer(clock)
     session = Session(cfg, clock, vr, audio)
-    selector = Selector([p.name for p in files], minutes=cfg.default_minutes)
-    mw = EdgeDebouncer(int(cfg.mw_debounce_s * 1e9))
-    hold = HoldDetector(int(cfg.stop_hold_s * 1e9))
-    mw_bit, stop_bit = 1 << cfg.mw_button_bit, 1 << cfg.stop_button_bit
-    prev_right = 0
-    last_frame_err = None
-    vr.show_panel(selector.render())
+    reader.start()
 
     try:
+        selector = Selector([p.name for p in files], minutes=cfg.default_minutes)
+        mw = EdgeDebouncer(int(cfg.mw_debounce_s * 1e9))
+        hold = HoldDetector(int(cfg.stop_hold_s * 1e9))
+        mw_bit, stop_bit = 1 << cfg.mw_button_bit, 1 << cfg.stop_button_bit
+        prev_right = 0
+        last_frame_err = None
+        vr.show_panel(selector.render())
+
         while True:
             now = clock.now_ns()
             events = vr.poll()
@@ -134,7 +135,8 @@ def main(argv=None):
                         vr.show_panel(selector.render())
 
             right = vr.pressed("right")
-            if right & mw_bit and not prev_right & mw_bit and mw.accept(now):
+            if (session.state == AUDIO and right & mw_bit and not prev_right & mw_bit
+                    and mw.accept(now)):
                 session.mind_wander()
             prev_right = right
 
@@ -157,8 +159,10 @@ def main(argv=None):
         session.end("crash", f"{type(e).__name__}: {e}")
         raise
     finally:
-        reader.stop()
-        audio.stop()
-        vr.shutdown()
-        view.close()
+        for name, step in (("reader.stop", reader.stop), ("audio.stop", audio.stop),
+                           ("vr.shutdown", vr.shutdown), ("view.close", view.close)):
+            try:
+                step()
+            except Exception as e:
+                print(f"cleanup: {name} failed: {type(e).__name__}: {e}")
     return 0
