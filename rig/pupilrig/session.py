@@ -87,11 +87,17 @@ class Session:
         if not self.running:
             return
         now = self.clock.now_ns()
-        self.audio.stop()
-        self._white = False
         self.end_reason = reason
-        self.vr.set_mode("saved")
+        self._white = False
         self.state = DONE
+        try:
+            self.audio.stop()
+        except Exception as e:
+            self.log.event(now, "error", f"audio.stop failed: {type(e).__name__}: {e}")
+        try:
+            self.vr.set_mode("saved")
+        except Exception as e:
+            self.log.event(now, "error", f"vr.set_mode failed: {type(e).__name__}: {e}")
         if detail:
             self.log.event(now, "error", detail)
         self.log.event(now, "state", DONE)

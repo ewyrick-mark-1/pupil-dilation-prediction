@@ -149,3 +149,34 @@ def test_clock_sync_every_interval():
     syncs = [e for e in log.events if e[1] == "clock_sync"]
     assert len(syncs) == 4
     assert all(int(d) == clock.wall0 + t for t, _, d in syncs)
+
+
+class SavedModeFailsVR(FakeVR):
+    def set_mode(self, mode):
+        if mode == "saved":
+            raise RuntimeError("compositor gone")
+        super().set_mode(mode)
+
+
+class StopFailsAudio(FakeAudio):
+    def stop(self):
+        raise OSError("device lost")
+
+
+def test_end_survives_vr_set_mode_failure():
+    clock, vr, audio, log = FakeClock(), SavedModeFailsVR(), FakeAudio(), FakeLog()
+    s = Session(CFG, clock, vr, audio)
+    to_audio(s, clock, log)
+    s.end("vr_lost")
+    assert s.state == DONE and log.details("session_end") == ["vr_lost"] and log.closed
+    assert any("compositor gone" in d for d in log.details("error"))
+    assert audio.stops >= 1
+
+
+def test_manual_stop_survives_audio_stop_failure():
+    s, clock, vr, audio, log = make(audio=StopFailsAudio())
+    to_audio(s, clock, log)
+    s.manual_stop()
+    assert s.state == DONE and log.details("session_end") == ["manual"] and log.closed
+    assert any("device lost" in d for d in log.details("error"))
+    assert vr.modes[-1] == "saved"
