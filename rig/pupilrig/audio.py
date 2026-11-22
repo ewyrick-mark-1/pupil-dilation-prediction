@@ -1,0 +1,86 @@
+"""Audio playback with onset stamped at the time the first buffer reaches the DAC."""
+import sys
+import time
+
+import sounddevice as sd
+import soundfile as sf
+
+
+def dac_onset_ns(now_ns, current_time, dac_time):
+    """Convert PortAudio's DAC time for the first buffer to the rig clock."""
+    if current_time <= 0 or dac_time <= 0:
+        return now_ns, "callback_time"
+    return now_ns + round((dac_time - current_time) * 1e9), "dac"
+
+
+class AudioPlayer:
+    def __init__(self, clock):
+        self._clock = clock
+        self._stream = None
+        self._data = None
+        self._pos = 0
+        self._on_event = None
+        self._onset_logged = False
+        self._stopping = False
+        self.finished = False
+        self.error = None
+
+    def play(self, path, on_event):
+        # Whole file in memory as int16: ~320 MB for 30 min stereo 44.1 kHz.
+        data, samplerate = sf.read(str(path), dtype="int16", always_2d=True)
+        self._prepare(data, on_event)
+        self._stream = sd.OutputStream(samplerate=samplerate, channels=data.shape[1], dtype="int16",
+                                       callback=self._callback, finished_callback=self._finished_cb)
+        self._stream.start()
+
+    def stop(self):
+        if self._stream is None:
+            return
+        self._stopping = True
+        self._stream.stop()
+        self._stream.close()
+        self._stream = None
+
+    def _prepare(self, data, on_event):
+        self._data, self._pos, self._on_event = data, 0, on_event
+        self._onset_logged = self._stopping = self.finished = False
+        self.error = None
+
+    def _callback(self, out, frames, time_info, status):
+        try:
+            now = self._clock.now_ns()
+            if status:
+                self._on_event(now, "audio_status", str(status))
+            if not self._onset_logged:
+                self._onset_logged = True
+                t, source = dac_onset_ns(now, time_info.currentTime, time_info.outputBufferDacTime)
+                self._on_event(t, "audio_onset", source)
+            chunk = self._data[self._pos:self._pos + frames]
+            n = len(chunk)
+            out[:n] = chunk
+            out[n:] = 0
+            self._pos += n
+        except Exception as e:
+            self.error = f"{type(e).__name__}: {e}"
+            raise sd.CallbackAbort from e
+        if n < frames:
+            raise sd.CallbackStop
+
+    def _finished_cb(self):
+        self.finished = True
+        self._on_event(self._clock.now_ns(), "audio_stopped" if self._stopping else "audio_end", "")
+
+
+if __name__ == "__main__":
+    # Manual check: python -m pupilrig.audio path/to/file.wav  (plays up to 10 s)
+    from .clock import Clock
+
+    clock = Clock()
+    t0 = clock.now_ns()
+    player = AudioPlayer(clock)
+    player.play(sys.argv[1], lambda t, name, detail: print(f"{(t - t0) / 1e6:10.2f} ms  {name} {detail}"))
+    try:
+        while not player.finished and clock.now_ns() - t0 < 10e9:
+            time.sleep(0.05)
+    finally:
+        player.stop()
