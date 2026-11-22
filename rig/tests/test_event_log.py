@@ -1,5 +1,8 @@
 import csv
 
+import pytest
+
+from fakes import wait_for
 from pupilrig.event_log import EventLog
 
 
@@ -35,3 +38,15 @@ def test_rows_reach_disk_before_close(tmp_path):
     time.sleep(0.3)
     assert read(tmp_path / "eye.csv") == [["t_ns"], ["7"]]
     log.close()
+
+
+def test_writer_failure_is_surfaced_not_silent(tmp_path):
+    log = EventLog(tmp_path, ["t_ns"])
+    log.eye(5)  # an int is not iterable, so csv writerow raises in the writer thread
+    wait_for(lambda: log.error is not None)
+    log.eye((1,))  # must not raise once the writer has failed
+    log.event(1, "x")
+    with pytest.raises(RuntimeError, match="event log writer failed"):
+        log.close()
+    log.close()  # second close is a no-op and does not raise again
+    assert read(tmp_path / "eye.csv") == [["t_ns"]]
