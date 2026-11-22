@@ -63,17 +63,24 @@ class FakeVR:
 
 
 class FakeAudio:
-    def __init__(self, fail=None):
+    def __init__(self, fail=None, load_fail=None):
+        self.loaded = None
         self.played = None
+        self._load_fail = load_fail
         self.stops = 0
         self.finished = False
         self.error = None
         self._fail = fail
 
-    def play(self, path, on_event):
+    def load(self, path):
+        if self._load_fail:
+            raise self._load_fail
+        self.loaded = path
+
+    def play(self, on_event):
         if self._fail:
             raise self._fail
-        self.played = path
+        self.played = self.loaded
 
     def stop(self):
         self.stops += 1

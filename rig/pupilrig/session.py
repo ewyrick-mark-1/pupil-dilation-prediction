@@ -2,7 +2,7 @@
 
 Pure logic over injected collaborators so it can be tested with a fake clock:
   vr:    set_mode("gray" | "white" | "saved"), haptic()
-  audio: play(path, on_event), stop(), finished, error
+  audio: load(path), play(on_event), stop(), finished, error
   log:   event(t_ns, name, detail), close()
 The app calls tick() once per rendered frame.
 """
@@ -34,8 +34,14 @@ class Session:
             raise RuntimeError(f"start() in state {self.state}")
         self.log, self._audio_path = log, audio_path
         self._limit_ns = int(limit_s * S)
+        self._sync(self.clock.now_ns())
+        try:
+            self.audio.load(audio_path)   # decode now: it takes seconds and must not stall AUDIO onset
+        except Exception as e:
+            self.state = ADAPT            # running, so end() does its work
+            self.end("audio_error", f"audio load failed: {type(e).__name__}: {e}")
+            return
         now = self.clock.now_ns()
-        self._sync(now)
         self.vr.set_mode("gray")
         self._enter(ADAPT, now)
 
@@ -109,7 +115,7 @@ class Session:
         self.log.event(now, "state", state)
         if state == AUDIO:
             try:
-                self.audio.play(self._audio_path, self.log.event)
+                self.audio.play(self.log.event)
             except Exception as e:
                 self.end("audio_error", f"{type(e).__name__}: {e}")
 

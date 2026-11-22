@@ -105,6 +105,22 @@ def test_mind_wander_only_counts_during_audio():
     assert log.details("mind_wander") == ["1", "2"] and vr.haptics == 2
 
 
+def test_audio_is_loaded_at_start_not_at_audio_onset():
+    s, clock, vr, audio, log = make()
+    s.start(log, "story.wav", 60)
+    assert audio.loaded == "story.wav" and audio.played is None
+
+
+def test_audio_load_failure_ends_session_immediately():
+    s, clock, vr, audio, log = make(audio=FakeAudio(load_fail=RuntimeError("bad file")))
+    s.start(log, "story.wav", 60)
+    assert s.state == DONE and not s.running
+    assert log.names() == ["clock_sync", "error", "state", "session_end"]
+    assert log.details("session_end") == ["audio_error"]
+    assert "bad file" in log.details("error")[0]
+    assert audio.stops >= 1 and vr.modes == ["saved"] and log.closed
+
+
 def test_audio_play_failure_ends_session():
     s, clock, vr, audio, log = make(audio=FakeAudio(fail=RuntimeError("no device")))
     s.start(log, "story.wav", 60)

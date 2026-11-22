@@ -94,3 +94,25 @@ def test_stop_is_idempotent_when_stream_stop_fails():
         p.stop()
     assert s.closed
     p.stop()   # stream already released: no-op
+
+
+def test_play_before_load_raises():
+    with pytest.raises(RuntimeError):
+        AudioPlayer(FakeClock()).play(lambda *a: None)
+
+
+def test_load_decodes_and_checks_device(tmp_path, monkeypatch):
+    import soundfile as sf
+    path = tmp_path / "x.wav"
+    sf.write(str(path), np.zeros((100, 2), np.int16), 44100, subtype="PCM_16")
+    seen = {}
+    monkeypatch.setattr(sd, "check_output_settings", lambda **kw: seen.update(kw))
+    p = AudioPlayer(FakeClock())
+    p.load(path)
+    assert p._loaded[0].shape == (100, 2) and p._loaded[1] == 44100
+    assert seen["samplerate"] == 44100 and seen["channels"] == 2
+
+
+def test_load_failure_raises(tmp_path):
+    with pytest.raises(Exception):
+        AudioPlayer(FakeClock()).load(tmp_path / "missing.wav")

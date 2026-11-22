@@ -18,6 +18,7 @@ class AudioPlayer:
         self._clock = clock
         self._stream = None
         self._data = None
+        self._loaded = None
         self._pos = 0
         self._on_event = None
         self._onset_logged = False
@@ -25,9 +26,18 @@ class AudioPlayer:
         self.finished = False
         self.error = None
 
-    def play(self, path, on_event):
+    def load(self, path):
+        """Decode the whole file and check the output device accepts it. Raises on failure.
+        Call well before play(): decoding takes seconds and must not stall the render loop."""
         # Whole file in memory as int16: ~320 MB for 30 min stereo 44.1 kHz.
         data, samplerate = sf.read(str(path), dtype="int16", always_2d=True)
+        sd.check_output_settings(samplerate=samplerate, channels=data.shape[1], dtype="int16")
+        self._loaded = data, samplerate
+
+    def play(self, on_event):
+        if self._loaded is None:
+            raise RuntimeError("play() before load()")
+        data, samplerate = self._loaded
         self._prepare(data, on_event)
         self._stream = sd.OutputStream(samplerate=samplerate, channels=data.shape[1], dtype="int16",
                                        callback=self._callback, finished_callback=self._finished_cb)
@@ -81,7 +91,8 @@ if __name__ == "__main__":
     clock = Clock()
     t0 = clock.now_ns()
     player = AudioPlayer(clock)
-    player.play(sys.argv[1], lambda t, name, detail: print(f"{(t - t0) / 1e6:10.2f} ms  {name} {detail}"))
+    player.load(sys.argv[1])
+    player.play(lambda t, name, detail: print(f"{(t - t0) / 1e6:10.2f} ms  {name} {detail}"))
     try:
         while not player.finished and clock.now_ns() - t0 < 10e9:
             time.sleep(0.05)
