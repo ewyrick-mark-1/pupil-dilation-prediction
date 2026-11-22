@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import subprocess
+import sys
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -48,7 +49,7 @@ def open_session(sessions_dir, clock, cfg, audio_path, minutes, steamvr, display
     info = {
         "audio_file": audio_path.name, "audio_sha256": _sha256(audio_path),
         "session_minutes": minutes, "gray_level": cfg.gray_level, "config": asdict(cfg),
-        "rig_commit": _rig_commit(), "steamvr": steamvr, "display_timing": display_timing,
+        "rig_commit": _rig_commit(), "python": sys.version, "steamvr": steamvr, "display_timing": display_timing,
         "shm_name": NAME, "shm_format": FMT,
         "start_wall_ns": start_wall, "start_perf_ns": start_perf,
     }
@@ -176,9 +177,11 @@ def main(argv=None):
                         vr.show_panel(selector.render())
 
             right = vr.pressed("right")
-            if (session.state == AUDIO and right & mw_bit and not prev_right & mw_bit
-                    and mw.accept(now)):
-                session.mind_wander()
+            if session.state == AUDIO and right & mw_bit and not prev_right & mw_bit:
+                if mw.accept(now):
+                    session.mind_wander()
+                else:
+                    session.log.event(now, "mind_wander_ignored", "debounce")
             prev_right = right
 
             if hold.update(bool(vr.pressed("left") & stop_bit), now) or vr.esc_pressed():

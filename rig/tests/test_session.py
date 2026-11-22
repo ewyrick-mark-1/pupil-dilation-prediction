@@ -196,3 +196,23 @@ def test_manual_stop_survives_audio_stop_failure():
     assert s.state == DONE and log.details("session_end") == ["manual"] and log.closed
     assert any("device lost" in d for d in log.details("error"))
     assert vr.modes[-1] == "saved"
+
+
+def test_audio_phase_end_records_how_audio_ended():
+    s, clock, vr, audio, log = make()
+    to_audio(s, clock, log, limit_s=0.5)
+    run_for(s, clock, 0.5)
+    assert log.details("audio_phase_end") == ["time_limit"]
+    s.end("vr_lost")
+    assert log.details("audio_phase_end") == ["time_limit"] and log.details("session_end") == ["vr_lost"]
+
+
+def test_manual_stop_mid_flash_balances_flash_off():
+    s, clock, vr, audio, log = make()
+    s.start(log, "story.wav", 60)
+    run_for(s, clock, 1.1)
+    assert vr.modes[-1] == "white"
+    s.manual_stop()
+    assert log.details("flash_on") == ["0"] and log.details("flash_off") == ["0"]
+    names = log.names()
+    assert names.index("flash_off") < names.index("session_end")

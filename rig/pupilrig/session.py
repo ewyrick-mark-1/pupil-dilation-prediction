@@ -94,6 +94,8 @@ class Session:
             return
         now = self.clock.now_ns()
         self.end_reason = reason
+        if self._white:
+            self.log.event(now, "flash_off", str(self._flash_k))
         self._white = False
         self.state = DONE
         try:
@@ -122,6 +124,7 @@ class Session:
     def _end_audio(self, reason, now):
         self.audio.stop()
         self.end_reason = reason
+        self.log.event(now, "audio_phase_end", reason)
         self._enter(POST_BASELINE, now)
 
     def _set_white(self, on, now, k=None):

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import sys
 
 from fakes import FakeClock
 from pupilrig.app import FrameTracker, find_stimuli, open_session
@@ -28,6 +29,7 @@ def test_open_session_writes_metadata_and_log(tmp_path):
     assert info["shm_format"] == FMT and info["steamvr"] == "2.7.4"
     assert info["start_wall_ns"] == clock.wall_ns() and info["start_perf_ns"] == clock.now_ns()
     assert info["display_timing"] == {"display_frequency_hz": 90.0, "seconds_from_vsync_to_photons": 0.011}
+    assert info["python"] == sys.version
     assert info["config"]["adapt_s"] == 120.0
     assert (folder / "eye.csv").read_text().splitlines()[0] == ",".join(EYE_COLUMNS)
 
