@@ -29,3 +29,22 @@ def wait_for(predicate, timeout=2.0):
             return
         time.sleep(0.005)
     raise AssertionError("condition not met within timeout")
+
+
+import struct
+
+from pupilrig.gaze_reader import FMT
+
+
+def pack_sample(ts, valid=1, left_mm=5.0, right_mm=5.5, left_closed=0.0, right_closed=0.0):
+    """Bytes in Bigscreen's SharedGazeData layout."""
+    return struct.pack(FMT, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.8,
+                       ts, valid, left_closed, right_closed, left_mm, right_mm)
+
+
+class FakeView:
+    def __init__(self, raw):
+        self.raw = raw
+
+    def read(self):
+        return self.raw
