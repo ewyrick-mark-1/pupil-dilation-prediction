@@ -67,8 +67,9 @@ class AudioPlayer:
             raise sd.CallbackStop
 
     def _finished_cb(self):
-        self.finished = True
-        self._on_event(self._clock.now_ns(), "audio_stopped" if self._stopping else "audio_end", "")
+        name = "audio_error" if self.error else "audio_stopped" if self._stopping else "audio_end"
+        self._on_event(self._clock.now_ns(), name, self.error or "")
+        self.finished = True   # after logging, so the main thread can't tear down the log first
 
 
 if __name__ == "__main__":

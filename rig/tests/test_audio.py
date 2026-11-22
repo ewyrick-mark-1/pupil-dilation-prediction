@@ -58,6 +58,14 @@ def test_finished_callback_distinguishes_end_from_stop():
     assert events[-1][1] == "audio_stopped"
 
 
+def test_finished_callback_after_failure_logs_audio_error():
+    p, _, events = make_player(4)
+    p.error = "TypeError: boom"
+    p._finished_cb()
+    assert events[-1][1] == "audio_error"
+    assert p.finished
+
+
 def test_callback_exception_sets_error():
     p, _, events = make_player(4)
     p._data = None   # force a failure inside the callback
