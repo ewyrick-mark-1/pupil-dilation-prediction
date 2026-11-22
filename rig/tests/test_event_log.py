@@ -40,6 +40,29 @@ def test_rows_reach_disk_before_close(tmp_path):
     log.close()
 
 
+class _FailingClose:
+    """Delegates everything to a real file, but close() closes it and then raises."""
+
+    def __init__(self, f):
+        self._f = f
+
+    def __getattr__(self, name):
+        return getattr(self._f, name)
+
+    def close(self):
+        self._f.close()
+        raise OSError("disk full")
+
+
+def test_close_failure_is_surfaced_and_events_file_still_closed(tmp_path):
+    log = EventLog(tmp_path, ["t_ns"])
+    ev_file = log._ev_f
+    log._eye_f = _FailingClose(log._eye_f)
+    with pytest.raises(RuntimeError, match="event log writer failed"):
+        log.close()
+    assert ev_file.closed is True
+
+
 def test_writer_failure_is_surfaced_not_silent(tmp_path):
     log = EventLog(tmp_path, ["t_ns"])
     log.eye(5)  # an int is not iterable, so csv writerow raises in the writer thread

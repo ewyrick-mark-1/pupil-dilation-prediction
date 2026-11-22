@@ -61,5 +61,9 @@ class EventLog:
         except Exception as e:
             self.error = e
         finally:
-            self._eye_f.close()
-            self._ev_f.close()
+            for f in (self._eye_f, self._ev_f):
+                try:
+                    f.close()
+                except Exception as e:
+                    if self.error is None:
+                        self.error = e
