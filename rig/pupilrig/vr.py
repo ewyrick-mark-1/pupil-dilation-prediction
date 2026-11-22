@@ -127,6 +127,17 @@ class VR:
             glfw.poll_events()
         return None
 
+    def display_timing(self):
+        """HMD display frequency (Hz) and seconds from vsync to photons; None where unreadable."""
+        out = {}
+        for key, prop in (("display_frequency_hz", openvr.Prop_DisplayFrequency_Float),
+                          ("seconds_from_vsync_to_photons", openvr.Prop_SecondsFromVsyncToPhotons_Float)):
+            try:
+                out[key] = float(self.system.getFloatTrackedDeviceProperty(openvr.k_unTrackedDeviceIndex_Hmd, prop))
+            except Exception:
+                out[key] = None
+        return out
+
     def poll(self):
         out = []
         ev = openvr.VREvent_t()

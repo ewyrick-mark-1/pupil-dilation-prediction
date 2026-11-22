@@ -2,7 +2,7 @@ import hashlib
 import json
 
 from fakes import FakeClock
-from pupilrig.app import find_stimuli, open_session
+from pupilrig.app import FrameTracker, find_stimuli, open_session
 from pupilrig.config import Config
 from pupilrig.gaze_reader import EYE_COLUMNS, FMT
 
@@ -17,7 +17,8 @@ def test_open_session_writes_metadata_and_log(tmp_path):
     audio = tmp_path / "story.wav"
     audio.write_bytes(b"abc")
     clock = FakeClock()
-    folder, log = open_session(tmp_path / "sessions", clock, Config(), audio, 20, "2.7.4")
+    folder, log = open_session(tmp_path / "sessions", clock, Config(), audio, 20, "2.7.4",
+                                 {"display_frequency_hz": 90.0, "seconds_from_vsync_to_photons": 0.011})
     log.close()
     assert folder.parent == tmp_path / "sessions"
     info = json.loads((folder / "session.json").read_text())
@@ -26,5 +27,28 @@ def test_open_session_writes_metadata_and_log(tmp_path):
     assert info["session_minutes"] == 20 and info["gray_level"] == 128
     assert info["shm_format"] == FMT and info["steamvr"] == "2.7.4"
     assert info["start_wall_ns"] == clock.wall_ns() and info["start_perf_ns"] == clock.now_ns()
+    assert info["display_timing"] == {"display_frequency_hz": 90.0, "seconds_from_vsync_to_photons": 0.011}
     assert info["config"]["adapt_s"] == 120.0
     assert (folder / "eye.csv").read_text().splitlines()[0] == ",".join(EYE_COLUMNS)
+
+
+def test_frame_tracker_logs_mode_changes_once_shown():
+    ft = FrameTracker()
+    assert ft.observe(None, "gray", 1, True) == [(1, "frame_shown", "gray")]
+    assert ft.observe(None, "gray", 2, True) == []
+    assert ft.observe(None, "white", 3, True) == [(3, "frame_shown", "white")]
+
+
+def test_frame_tracker_does_not_confirm_a_refused_frame():
+    ft = FrameTracker()
+    ft.observe(None, "gray", 1, True)
+    assert ft.observe("DoNotHaveFocus", "white", 2, True) == [(2, "vr_frame_error", "DoNotHaveFocus")]
+    assert ft.observe("DoNotHaveFocus", "white", 3, True) == []
+    assert ft.observe(None, "white", 4, True) == [(4, "vr_frame_ok", ""), (4, "frame_shown", "white")]
+
+
+def test_frame_tracker_silent_when_not_running_and_restarts_per_session():
+    ft = FrameTracker()
+    assert ft.observe("err", "gray", 1, False) == []
+    assert ft.observe(None, "gray", 2, False) == []
+    assert ft.observe(None, "gray", 3, True) == [(3, "frame_shown", "gray")]

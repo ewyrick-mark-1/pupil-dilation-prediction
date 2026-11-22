@@ -41,19 +41,46 @@ def _rig_commit():
         return "unknown"
 
 
-def open_session(sessions_dir, clock, cfg, audio_path, minutes, steamvr):
+def open_session(sessions_dir, clock, cfg, audio_path, minutes, steamvr, display_timing):
     start_wall, start_perf = clock.wall_ns(), clock.now_ns()
     folder = sessions_dir / datetime.fromtimestamp(start_wall / 1e9).strftime("%Y-%m-%d_%H%M%S")
     folder.mkdir(parents=True)
     info = {
         "audio_file": audio_path.name, "audio_sha256": _sha256(audio_path),
         "session_minutes": minutes, "gray_level": cfg.gray_level, "config": asdict(cfg),
-        "rig_commit": _rig_commit(), "steamvr": steamvr,
+        "rig_commit": _rig_commit(), "steamvr": steamvr, "display_timing": display_timing,
         "shm_name": NAME, "shm_format": FMT,
         "start_wall_ns": start_wall, "start_perf_ns": start_perf,
     }
     (folder / "session.json").write_text(json.dumps(info, indent=2))
     return folder, EventLog(folder, EYE_COLUMNS)
+
+
+class FrameTracker:
+    """Turns per-frame compositor results into events. flash_on/flash_off are stamped when the
+    session asks for a mode; frame_shown is stamped when a frame in that mode was accepted."""
+
+    def __init__(self):
+        self._err = None
+        self._shown = None
+
+    def observe(self, err, mode, t_ns, running):
+        """Returns [(t_ns, name, detail)]. Silent (and forgetful) while no session is running."""
+        out = []
+        if not running:
+            self._err = self._shown = None
+            return out
+        if err is not None:
+            if err != self._err:
+                out.append((t_ns, "vr_frame_error", err))
+        else:
+            if self._err is not None:
+                out.append((t_ns, "vr_frame_ok", ""))
+            if mode != self._shown:
+                self._shown = mode
+                out.append((t_ns, "frame_shown", mode))
+        self._err = err
+        return out
 
 
 def _gaze_warning(reader, now):
@@ -104,7 +131,7 @@ def main(argv=None):
         hold = HoldDetector(int(cfg.stop_hold_s * 1e9))
         mw_bit, stop_bit = 1 << cfg.mw_button_bit, 1 << cfg.stop_button_bit
         prev_right = 0
-        last_frame_err = None
+        frames = FrameTracker()
         vr.show_panel(selector.render())
 
         while True:
@@ -121,7 +148,8 @@ def main(argv=None):
                     if selector.click(e[1], e[2]):
                         path = files[selector.selected]
                         folder, log = open_session(RIG_DIR / "sessions", clock, cfg, path,
-                                                   selector.minutes, vr.runtime_version())
+                                                   selector.minutes, vr.runtime_version(),
+                                                   vr.display_timing())
                         print(f"session folder: {folder}")
                         reader.set_sink(log.eye, log.event)
                         vr.hide_panel()
@@ -152,9 +180,12 @@ def main(argv=None):
 
             session.tick()
             err = vr.frame()
-            if err != last_frame_err and err is not None and session.running:
-                session.log.event(clock.now_ns(), "vr_frame_error", err)
-            last_frame_err = err
+            t_frame = clock.now_ns()
+            if session.running:
+                for t, name, detail in frames.observe(err, vr.mode, t_frame, True):
+                    session.log.event(t, name, detail)
+            else:
+                frames.observe(err, vr.mode, t_frame, False)
     except BaseException as e:
         session.end("crash", f"{type(e).__name__}: {e}")
         raise
