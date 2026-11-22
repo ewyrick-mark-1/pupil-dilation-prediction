@@ -48,3 +48,50 @@ class FakeView:
 
     def read(self):
         return self.raw
+
+
+class FakeVR:
+    def __init__(self):
+        self.modes = []
+        self.haptics = 0
+
+    def set_mode(self, mode):
+        self.modes.append(mode)
+
+    def haptic(self):
+        self.haptics += 1
+
+
+class FakeAudio:
+    def __init__(self, fail=None):
+        self.played = None
+        self.stops = 0
+        self.finished = False
+        self.error = None
+        self._fail = fail
+
+    def play(self, path, on_event):
+        if self._fail:
+            raise self._fail
+        self.played = path
+
+    def stop(self):
+        self.stops += 1
+
+
+class FakeLog:
+    def __init__(self):
+        self.events = []
+        self.closed = False
+
+    def event(self, t_ns, name, detail=""):
+        self.events.append((t_ns, name, detail))
+
+    def close(self):
+        self.closed = True
+
+    def names(self):
+        return [e[1] for e in self.events]
+
+    def details(self, name):
+        return [e[2] for e in self.events if e[1] == name]
