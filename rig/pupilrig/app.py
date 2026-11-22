@@ -1,0 +1,164 @@
+"""Main loop: startup checks, the start panel, then one session. Run with `python -m pupilrig` from rig/."""
+import argparse
+import hashlib
+import json
+import subprocess
+from dataclasses import asdict
+from datetime import datetime
+from pathlib import Path
+
+from .buttons import EdgeDebouncer, HoldDetector
+from .clock import Clock
+from .config import load_config
+from .event_log import EventLog
+from .gaze_reader import (EYE_COLUMNS, FMT, NAME, GazeReader, GazeSourceMissing,
+                          SharedMemoryView, check_samples, collect)
+from .selector import Selector
+from .session import DONE, SELECT, Session
+
+RIG_DIR = Path(__file__).resolve().parent.parent
+AUDIO_EXTS = {".wav", ".flac", ".mp3", ".ogg"}
+
+
+def find_stimuli(folder):
+    return sorted((p for p in folder.glob("*") if p.suffix.lower() in AUDIO_EXTS),
+                  key=lambda p: p.name.lower())
+
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _rig_commit():
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=RIG_DIR, capture_output=True,
+                              text=True, check=True).stdout.strip()
+    except Exception:
+        return "unknown"
+
+
+def open_session(sessions_dir, clock, cfg, audio_path, minutes, steamvr):
+    start_wall, start_perf = clock.wall_ns(), clock.now_ns()
+    folder = sessions_dir / datetime.fromtimestamp(start_wall / 1e9).strftime("%Y-%m-%d_%H%M%S")
+    folder.mkdir(parents=True)
+    info = {
+        "audio_file": audio_path.name, "audio_sha256": _sha256(audio_path),
+        "session_minutes": minutes, "gray_level": cfg.gray_level, "config": asdict(cfg),
+        "rig_commit": _rig_commit(), "steamvr": steamvr,
+        "shm_name": NAME, "shm_format": FMT,
+        "start_wall_ns": start_wall, "start_perf_ns": start_perf,
+    }
+    (folder / "session.json").write_text(json.dumps(info, indent=2))
+    return folder, EventLog(folder, EYE_COLUMNS)
+
+
+def _gaze_warning(reader, now):
+    if reader.latest is None or now - reader.last_change_ns > 2e9:
+        return "No eye data - is the headset on and the Bigscreen software running?"
+    if reader.latest[2] != 1:
+        return "Eye tracking not valid - check headset fit."
+    return ""
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="pupilrig")
+    ap.add_argument("--config", type=Path, default=RIG_DIR / "config.json")
+    args = ap.parse_args(argv)
+    cfg = load_config(args.config)
+    clock = Clock()
+
+    try:
+        view = SharedMemoryView()
+    except GazeSourceMissing as e:
+        print(f"error: {e}")
+        return 1
+    problems = check_samples(collect(view, clock, 2.0), clock.wall_ns() // 1_000_000)
+    if problems:
+        print("error: eye data failed the startup check (has Bigscreen's layout changed?):")
+        for p in problems:
+            print(f"  - {p}")
+        print(f"  last raw sample: {view.read().hex()}")
+        return 1
+
+    from .audio import AudioPlayer
+    from .vr import VR, VRUnavailable
+    try:
+        vr = VR(cfg)
+    except VRUnavailable as e:
+        print(f"error: {e}")
+        return 1
+
+    files = find_stimuli(RIG_DIR / "stimuli")
+    reader = GazeReader(view, clock, gap_s=cfg.gaze_gap_s)
+    reader.start()
+    audio = AudioPlayer(clock)
+    session = Session(cfg, clock, vr, audio)
+    selector = Selector([p.name for p in files], minutes=cfg.default_minutes)
+    mw = EdgeDebouncer(int(cfg.mw_debounce_s * 1e9))
+    hold = HoldDetector(int(cfg.stop_hold_s * 1e9))
+    mw_bit, stop_bit = 1 << cfg.mw_button_bit, 1 << cfg.stop_button_bit
+    prev_right = 0
+    last_frame_err = None
+    vr.show_panel(selector.render())
+
+    try:
+        while True:
+            now = clock.now_ns()
+            events = vr.poll()
+            if any(e[0] == "quit" for e in events):
+                session.end("vr_lost")
+                break
+
+            if session.state == SELECT:
+                for e in events:
+                    if e[0] != "click":
+                        continue
+                    if selector.click(e[1], e[2]):
+                        path = files[selector.selected]
+                        folder, log = open_session(RIG_DIR / "sessions", clock, cfg, path,
+                                                   selector.minutes, vr.runtime_version())
+                        print(f"session folder: {folder}")
+                        reader.set_sink(log.eye, log.event)
+                        vr.hide_panel()
+                        session.start(log, path, selector.minutes * 60)
+                        break
+                    vr.show_panel(selector.render())
+                if session.state == SELECT:
+                    warning = _gaze_warning(reader, now)
+                    if warning != selector.warning:
+                        selector.warning = warning
+                        vr.show_panel(selector.render())
+
+            right = vr.pressed("right")
+            if right & mw_bit and not prev_right & mw_bit and mw.accept(now):
+                session.mind_wander()
+            prev_right = right
+
+            if hold.update(bool(vr.pressed("left") & stop_bit), now) or vr.esc_pressed():
+                if session.state in (SELECT, DONE):
+                    break
+                session.manual_stop()
+
+            if session.running and now - reader.last_change_ns > cfg.gaze_lost_s * 1e9:
+                session.end("gaze_lost")
+            if session.running and session.log.error is not None:
+                session.end("crash", f"event log writer failed: {session.log.error!r}")
+
+            session.tick()
+            err = vr.frame()
+            if err != last_frame_err and err is not None and session.running:
+                session.log.event(clock.now_ns(), "vr_frame_error", err)
+            last_frame_err = err
+    except BaseException as e:
+        session.end("crash", f"{type(e).__name__}: {e}")
+        raise
+    finally:
+        reader.stop()
+        audio.stop()
+        vr.shutdown()
+        view.close()
+    return 0
