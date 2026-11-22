@@ -43,7 +43,8 @@ Layout (`SharedGazeData`, sequential; Python `struct` format `=10fqi4f`,
 | `LeftEyeClosedAmount`, `RightEyeClosedAmount` | float32 | 0 = open, 1 = closed |
 | `LeftEyePupilDiameterMm`, `RightEyePupilDiameterMm` | float32 | pupil diameter in mm |
 
-Measured with `rig/probe_memmap.py` on 2026-11-21 with the headset worn:
+Measured with a throwaway probe script on 2026-11-21 with the headset worn
+(the script was removed once the findings were recorded here):
 
 - **Rate.** About 60 Hz. The gaps between distinct `Timestamp` values fall
   into two groups: 14–17 ms (one frame) and 1–2 ms (an extra write within the
@@ -124,7 +125,10 @@ Each session writes to `rig/sessions/<YYYY-MM-DD_HHMMSS>/`:
   are kept as read.
 - `events.csv`: `t_ns,event,detail`. Events: state transitions,
   `flash_on`/`flash_off`, `audio_onset` (DAC time), `audio_end`,
-  `mind_wander`, `gaze_gap_start`/`gaze_gap_end`, `session_end` with an
+  `mind_wander`, `gaze_gap_start`/`gaze_gap_end`, `clock_sync` (every 10 s:
+  detail is the wall-clock time in ns read at the same moment as `t_ns`, so
+  `tracker_ts_ms` can be converted to `t_ns` accurately even if the wall clock
+  drifts or steps during the session), `session_end` with an
   `end_reason` of `time_limit`, `audio_end`, `manual`, `vr_lost`,
   `gaze_lost` or `audio_error`.
 - `session.json`: audio filename and SHA-256, chosen length, gray level, rig
@@ -153,9 +157,8 @@ not affect timing.
 
 ## Build order and testing
 
-0. **Probe (done).** `rig/probe_memmap.py` confirmed the data source; the
-   findings are in "Data source". `rig/probe_osc.py` was the abandoned OSC
-   probe and gets deleted.
+0. **Probe (done).** A throwaway script confirmed the data source; the
+   findings are in "Data source". The script has been deleted.
 1. **Unit tests, no hardware.**
    - Session state transitions and stop conditions, using a fake clock.
    - Mind-wandering debounce and the 2 s hold-to-stop.
