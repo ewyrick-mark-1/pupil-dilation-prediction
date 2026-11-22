@@ -6,6 +6,8 @@ mind-wandering presses, all on one clock. Design:
 
 ## Setup (once)
 
+Requires Python >= 3.11 (3.13 is what it was developed on).
+
 ```powershell
 cd rig
 python -m venv .venv
@@ -35,20 +37,41 @@ gray baseline → "Session saved".
 - `eye.csv`: one row per change in Bigscreen's shared memory. `t_ns` is the
   rig clock; `tracker_ts_ms` is Bigscreen's own (wall-clock, write-time)
   stamp. Rows are as read, so sort/dedupe by `tracker_ts_ms` in post.
-- `events.csv`: `state`, `clock_sync` (wall ns paired with `t_ns`, every
-  10 s), `flash_on`/`flash_off`, `audio_onset` (DAC time),
-  `audio_end`/`audio_stopped`, `mind_wander`, `gaze_gap_start`/`gaze_gap_end`,
-  `vr_frame_error` (SteamVR compositor refused a frame, e.g. dashboard open;
-  first of each streak) / `vr_frame_ok` (streak ended), `vr_event` (detail =
-  OpenVR event: `VREvent_DashboardActivated`/`Deactivated`,
-  `VREvent_InputFocusCaptured`/`Released`, and `VREvent_TrackedDeviceUserInteractionStarted`/
-  `Ended` for the headset = worn / removed), `error`, `session_end` (detail = end reason).
-- `session.json`: audio file + SHA-256, settings, rig commit, start time pair.
+- `events.csv`: not strictly sorted by `t_ns` (e.g. `audio_onset` is stamped
+  at DAC time, which is in the future of the callback that logs it): sort in
+  post. Events:
+  - `state`; `clock_sync` (wall ns paired with `t_ns`, every 10 s).
+  - `flash_on`/`flash_off`: when the session asked for the mode. `frame_shown`
+    (detail = `gray`/`white`): when a frame in a new mode was accepted by the
+    compositor (stamped just after submit; use this for flash timing).
+  - `audio_stream` (detail = `latency=<s>`), `audio_onset` (detail `dac` or
+    `callback_time`), `audio_end`/`audio_stopped`, `audio_error`,
+    `audio_status` (PortAudio underrun/overflow flags), `audio_phase_end`
+    (detail = why audio ended: `audio_end`/`time_limit`).
+  - `mind_wander`; `mind_wander_ignored` (right B pressed during audio but
+    rejected by the 1 s debounce).
+  - `gaze_gap_start`/`gaze_gap_end`.
+  - `vr_frame_error` (SteamVR compositor refused a frame, e.g. dashboard open;
+    first of each streak) / `vr_frame_ok` (streak ended). Both only while a
+    session is running.
+  - `vr_event` (detail = OpenVR event: `VREvent_DashboardActivated`/
+    `Deactivated`, `VREvent_InputFocusCaptured`/`Released`, and
+    `VREvent_TrackedDeviceUserInteractionStarted`/`Ended` for the headset =
+    worn / removed).
+  - `error`, `session_end` (detail = end reason).
+- `session.json`: audio file + SHA-256, settings, rig commit, Python version,
+  start time pair, HMD display frequency and vsync-to-photons time, and the
+  audio device, host API, sample rate and channels.
 
 ## Settings
 
 Defaults are in `pupilrig/config.py`. Override any of them in
 `rig/config.json` (not committed), e.g. `{"gray_level": 110, "adapt_s": 60}`.
+
+Audio goes to the Windows WASAPI default output device if there is one
+(otherwise sounddevice's default). Set `audio_device` to a substring of a
+device name (e.g. `"Beyond"`) to pick another; a name matching nothing stops
+the session with `audio_error`.
 
 ## Hardware checks
 
@@ -57,6 +80,8 @@ Defaults are in `pupilrig/config.py`. Override any of them in
   (set `mw_button_bit` / `stop_button_bit` in config).
 - `python -m pupilrig.audio stimuli/<file>`: plays 10 s and prints the onset
   source (`dac` expected).
+- The spec's loopback onset check (audio onset vs. what is really heard) is
+  required once for every audio setup (device, host API or driver change).
 
 ## If startup fails
 

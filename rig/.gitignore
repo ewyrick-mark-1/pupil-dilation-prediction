@@ -4,3 +4,4 @@ sessions/
 stimuli/*
 !stimuli/.gitkeep
 config.json
+.pytest_cache/
