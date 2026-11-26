@@ -13,9 +13,12 @@ def test_background_is_uniform_gray_with_dark_dot_at_center():
 
 
 def test_dot_follows_asymmetric_projection():
-    # straight ahead is 60% across (1.2 / 2.0) and 25% down (0.5 / 2.0)
+    # straight ahead is 60% across (-l / (r - l) = 1.2 / 2.0) and 75% down
+    # (b / (b - t) = 1.5 / 2.0): OpenVR's top/bottom are effectively swapped
+    # (checked by eye on the Beyond 2e: only this convention fuses)
     img = eye_image(200, 200, (-1.2, 0.8, -0.5, 1.5), gray=128, dot_level=0, dot_radius_deg=3)
-    assert (img[50, 120] == 0).all()
+    assert (img[150, 120] == 0).all()
+    assert (img[50, 120] == 128).all()
     assert (img[100, 100] == 128).all()
 
 
