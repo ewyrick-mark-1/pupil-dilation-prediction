@@ -14,8 +14,11 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-Put audio files (`.wav`, `.flac`, `.mp3`, `.ogg`) in `rig/stimuli/`. They
-are not committed.
+Put audio files (`.wav`, `.flac`, `.mp3`, `.ogg`) in `rig/stimuli/`, in subfolders
+such as `stimuli/naturalstories/` (a same-stem `.TextGrid` beside the audio is optional). They
+are not committed. The start panel lists them by relative path, 8 per page (`<` `>`),
+with a filled circle if that exact file (by SHA-256) was recorded to its end and an
+outline circle if only partially.
 
 ## Stimuli
 
@@ -90,7 +93,8 @@ A manual stop during the baseline or end flashes still ends the session with the
     `VREvent_TrackedDeviceUserInteractionStarted`/`Ended` for the headset =
     worn / removed).
   - `error`, `session_end` (detail = end reason).
-- `session.json`: audio file + SHA-256, settings, rig commit, Python version,
+- `session.json`: audio file, `audio_path` (relative to `stimuli/`) + SHA-256, a `bigscreen`
+  block (whitelisted eye-tracking settings from `beyond_settings.json`, never the token), settings, rig commit, Python version,
   start time pair, HMD display frequency and vsync-to-photons time, and the
   audio device, host API, sample rate and channels.
 

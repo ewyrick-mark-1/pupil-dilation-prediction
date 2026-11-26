@@ -4,8 +4,8 @@ diameters, played against the stimulus audio, with NO lag correction (timestamps
     rig/.venv/Scripts/python rig/tools/pupil_player.py rig/sessions/<id> [--textgrid PATH]
 
 Writes <session>/player.html. Open it in a browser; it loads the audio from rig/stimuli/.
-Word timings come from the Natural Stories TextGrid (auto-found for naturalstories_NN.wav
-in ../naturalstories next to this repo) and are placed at audio_onset + xmin.
+Word timings come from the same-stem .TextGrid beside the audio (old Natural Stories sessions fall
+back to ../naturalstories next to this repo) and are placed at audio_onset + xmin.
 """
 import argparse
 import csv
@@ -16,6 +16,30 @@ from pathlib import Path
 
 RIG = Path(__file__).resolve().parent.parent
 NS_AUDIO = RIG.parent.parent / "naturalstories" / "audio"
+
+
+def resolve_audio(info, stimuli=None):
+    """Path of the session's audio under the stimuli folder: `audio_path` (relative, new sessions)
+    or, for old sessions, `audio_file` searched recursively. None if it cannot be found."""
+    stimuli = stimuli or RIG / "stimuli"
+    rel = info.get("audio_path")
+    if rel and (stimuli / rel).exists():
+        return stimuli / rel
+    name = info["audio_file"]
+    hits = sorted(stimuli.rglob(name)) if stimuli.is_dir() else []
+    return hits[0] if hits else None
+
+
+def find_textgrid(audio, audio_file):
+    """Same-stem .TextGrid beside the audio, else the old ../naturalstories checkout layout."""
+    if audio is not None:
+        beside = audio.with_suffix(".TextGrid")
+        if beside.exists():
+            return beside
+    m = re.match(r"naturalstories_(\d+)", audio_file)
+    if m:
+        return NS_AUDIO / f"{int(m.group(1))}_aligned.TextGrid"
+    return None
 
 
 def read_events(folder):
@@ -63,15 +87,15 @@ def main():
     if onset is None:
         raise SystemExit("no audio_onset in events.csv - this session never reached the audio phase")
 
-    tg = args.textgrid
-    m = re.match(r"naturalstories_(\d+)", info["audio_file"])
-    if tg is None and m:
-        tg = NS_AUDIO / f"{int(m.group(1))}_aligned.TextGrid"
+    audio = resolve_audio(info)
+    if audio is None:
+        print(f"warning: audio {info.get('audio_path') or info['audio_file']} not found under {RIG / 'stimuli'}")
+    tg = args.textgrid or find_textgrid(audio, info["audio_file"])
     words = read_words(tg) if tg and tg.exists() else []
 
     data = {
         "session": folder.name,
-        "audio": os.path.relpath(RIG / "stimuli" / info["audio_file"], folder).replace(os.sep, "/"),
+        "audio": os.path.relpath(audio or RIG / "stimuli" / info["audio_file"], folder).replace(os.sep, "/"),
         "audio_start": rel(onset),
         "end": rel(events[-1][0]),
         "eye": read_eye(folder, t0),
