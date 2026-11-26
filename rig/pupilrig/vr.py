@@ -20,6 +20,9 @@ HAPTIC_S = 0.05
 HAPTIC_HZ = 150.0
 ACTIONS_JSON = Path(__file__).resolve().parent / "input" / "actions.json"
 ACTION_SET = "/actions/rig"
+INACTIVE_PROBLEM = "actions inactive (bindings not applied?)"
+INPUT_WARNING = ("warning: controller actions inactive - check SteamVR bindings for this app "
+                 "(Settings > Controllers > Manage controller bindings)")
 
 
 def _event_names(names):
@@ -78,6 +81,7 @@ class VR:
         except openvr.OpenVRError as e:
             glfw.terminate()
             raise VRUnavailable(f"SteamVR not available: {e}") from e
+        self._read_problem = self._haptic_problem = None
         self._init_input()
         self.compositor = openvr.VRCompositor()
         self.overlay = openvr.VROverlay()
@@ -136,8 +140,14 @@ class VR:
         try:
             self._input.triggerHapticVibrationAction(
                 self._haptic, 0.0, HAPTIC_S, HAPTIC_HZ, 1.0, openvr.k_ulInvalidInputValueHandle)
-        except openvr.error_code.InputError:
-            pass   # no controller / action inactive: the press is logged regardless
+            self._haptic_problem = None
+        except openvr.error_code.InputError as e:
+            self._haptic_problem = f"haptic: {e}"   # surfaced via input_problem; the press is logged regardless
+
+    @property
+    def input_problem(self):
+        """None while controller input works, else a short string (logged by the app)."""
+        return self._read_problem or self._haptic_problem
 
     # -- panel ----------------------------------------------------------------
     def show_panel(self, image):
@@ -208,13 +218,18 @@ class VR:
         return out
 
     def buttons(self):
-        """(mind_wander_down, stop_down): the action is held on either hand. Call once per loop."""
+        """(mind_wander_down, stop_down): the action is held on either hand. Call once per loop.
+        Sets `_read_problem` (see `input_problem`): the InputError text, or a note that neither
+        action is active (no controller, or SteamVR ignored the bindings)."""
         try:
             self._input.updateActionState(self._active_sets)
-            return tuple(bool(self._input.getDigitalActionData(
-                h, openvr.k_ulInvalidInputValueHandle).bState) for h in (self._mind_wander, self._stop))
-        except openvr.error_code.InputError:
-            return False, False   # transient (e.g. input focus on the dashboard): read as released
+            data = [self._input.getDigitalActionData(h, openvr.k_ulInvalidInputValueHandle)
+                    for h in (self._mind_wander, self._stop)]
+        except openvr.error_code.InputError as e:
+            self._read_problem = str(e)   # e.g. input focus on the dashboard: read as released
+            return False, False
+        self._read_problem = None if any(d.bActive for d in data) else INACTIVE_PROBLEM
+        return tuple(bool(d.bState) for d in data)
 
     def esc_pressed(self):
         down = glfw.get_key(self.window, glfw.KEY_ESCAPE) == glfw.PRESS
@@ -246,6 +261,7 @@ def _demo():
     vr.show_panel(sel.render())
     prev = (False, False)
     t0 = time.monotonic()
+    warned = False
     print("Demo: the menu never advances (Start is only logged) and the white flash repeats every 5 s;")
     print("that is just a loop to look at. Click the panel with the laser; press A / B on either")
     print("controller (A buzzes); Esc in the desktop window quits.")
@@ -268,6 +284,10 @@ def _demo():
             prev = now
             vr.set_mode("white" if (time.monotonic() - t0) % 5 < 0.2 else "gray")
             vr.frame()
+            if not warned and time.monotonic() - t0 > 1.0:
+                warned = True
+                if vr.input_problem:
+                    print(f"{INPUT_WARNING} [{vr.input_problem}]")
     finally:
         vr.shutdown()
 

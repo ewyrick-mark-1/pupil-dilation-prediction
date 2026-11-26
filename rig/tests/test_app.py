@@ -3,7 +3,7 @@ import json
 import sys
 
 from fakes import FakeClock
-from pupilrig.app import FrameTracker, find_stimuli, open_session
+from pupilrig.app import FrameTracker, ProblemTracker, find_stimuli, open_session
 from pupilrig.config import Config
 from pupilrig.gaze_reader import EYE_COLUMNS, FMT
 
@@ -54,6 +54,25 @@ def test_frame_tracker_silent_when_not_running_and_restarts_per_session():
     assert ft.observe("err", "gray", 1, False) == []
     assert ft.observe(None, "gray", 2, False) == []
     assert ft.observe(None, "gray", 3, True) == [(3, "frame_shown", "gray")]
+
+
+def test_problem_tracker_logs_start_change_and_clear():
+    pt = ProblemTracker("input_problem", "input_ok")
+    assert pt.observe(None, 1, True) == []
+    assert pt.observe("inactive", 2, True) == [(2, "input_problem", "inactive")]
+    assert pt.observe("inactive", 3, True) == []
+    assert pt.observe("InputError", 4, True) == [(4, "input_problem", "InputError")]
+    assert pt.observe(None, 5, True) == [(5, "input_ok", "")]
+    assert pt.observe(None, 6, True) == []
+
+
+def test_problem_tracker_silent_when_not_running_and_restarts_per_session():
+    pt = ProblemTracker("input_problem", "input_ok")
+    assert pt.observe("inactive", 1, False) == []
+    assert pt.observe(None, 2, False) == []
+    assert pt.observe("inactive", 3, True) == [(3, "input_problem", "inactive")]
+    assert pt.observe("inactive", 4, False) == []
+    assert pt.observe("inactive", 5, True) == [(5, "input_problem", "inactive")]
 
 
 def test_add_session_info_merges_into_session_json(tmp_path):

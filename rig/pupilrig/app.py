@@ -91,12 +91,44 @@ class FrameTracker:
         return out
 
 
+class ProblemTracker:
+    """Logs a problem string when it starts or changes, and `ok_name` when it clears."""
+
+    def __init__(self, problem_name, ok_name):
+        self._names = (problem_name, ok_name)
+        self._problem = None
+
+    def observe(self, problem, t_ns, running):
+        """Returns [(t_ns, name, detail)]. Silent (and forgetful) while no session is running."""
+        out = []
+        if not running:
+            self._problem = None
+            return out
+        if problem is not None:
+            if problem != self._problem:
+                out.append((t_ns, self._names[0], problem))
+        elif self._problem is not None:
+            out.append((t_ns, self._names[1], ""))
+        self._problem = problem
+        return out
+
+
 def _gaze_warning(reader, now):
     if reader.latest is None or now - reader.last_change_ns > 2e9:
         return "No eye data - is the headset on and the Bigscreen software running?"
     if reader.latest[2] != 1:
         return "Eye tracking not valid - check headset fit."
     return ""
+
+
+def _check_input(vr, clock, warning):
+    """Console warning if controller input is inactive/erroring after ~1 s of frames."""
+    end = clock.now_ns() + int(1e9)
+    while clock.now_ns() < end:
+        vr.frame()
+        vr.buttons()
+    if vr.input_problem:
+        print(f"{warning} [{vr.input_problem}]")
 
 
 def main(argv=None):
@@ -120,7 +152,7 @@ def main(argv=None):
         return 1
 
     from .audio import AudioPlayer
-    from .vr import VR, VRUnavailable
+    from .vr import INPUT_WARNING, VR, VRUnavailable
     try:
         vr = VR(cfg)
     except VRUnavailable as e:
@@ -139,6 +171,8 @@ def main(argv=None):
         hold = HoldDetector(int(cfg.stop_hold_s * 1e9))
         prev_mw = False
         frames = FrameTracker()
+        inputs = ProblemTracker("input_problem", "input_ok")
+        _check_input(vr, clock, INPUT_WARNING)
         vr.show_panel(selector.render())
 
         while True:
@@ -176,6 +210,8 @@ def main(argv=None):
                         vr.show_panel(selector.render())
 
             mw_down, stop_down = vr.buttons()
+            for t, name, detail in inputs.observe(vr.input_problem, now, session.running):
+                session.log.event(t, name, detail)
             if session.state == AUDIO and mw_down and not prev_mw:
                 if mw.accept(now):
                     session.mind_wander()

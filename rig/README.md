@@ -80,6 +80,10 @@ gray baseline → "Session saved".
   - `vr_frame_error` (SteamVR compositor refused a frame, e.g. dashboard open;
     first of each streak) / `vr_frame_ok` (streak ended). Both only while a
     session is running.
+  - `input_problem` (controller input unusable: detail = the OpenVR InputError,
+    `actions inactive (bindings not applied?)` or `haptic: ...`; logged when it
+    starts or changes) / `input_ok` (cleared). Both only while a session is
+    running. Inactive also happens when no controller is connected.
   - `vr_event` (detail = OpenVR event: `VREvent_DashboardActivated`/
     `Deactivated`, `VREvent_InputFocusCaptured`/`Released`, and
     `VREvent_TrackedDeviceUserInteractionStarted`/`Ended` for the headset =
@@ -106,7 +110,9 @@ the session with `audio_error`.
   menu never advances and the flash repeats: it is a loop, not a session.
   Buttons are SteamVR Input actions (`pupilrig/input/`), with default Index
   bindings. To rebind, open SteamVR's controller-binding UI for this app
-  (Settings > Controllers > Manage Controller Bindings).
+  (Settings > Controllers > Manage Controller Bindings). If A/B do nothing
+  (a `warning: controller actions inactive` line is printed, or `input_problem`
+  is logged), reset this app's bindings to default there.
 - `python -m pupilrig.audio stimuli/<file>`: plays 10 s and prints the onset
   source (`dac` expected).
 - The spec's loopback onset check (audio onset vs. what is really heard) is
