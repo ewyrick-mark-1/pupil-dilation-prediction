@@ -9,6 +9,7 @@ back to ../naturalstories next to this repo) and are placed at audio_onset + xmi
 """
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
@@ -18,16 +19,30 @@ RIG = Path(__file__).resolve().parent.parent
 NS_AUDIO = RIG.parent.parent / "naturalstories" / "audio"
 
 
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def resolve_audio(info, stimuli=None):
-    """Path of the session's audio under the stimuli folder: `audio_path` (relative, new sessions)
-    or, for old sessions, `audio_file` searched recursively. None if it cannot be found."""
+    """Path of the session's audio under the stimuli folder: `audio_path` (relative, new sessions),
+    else any file named `audio_file` anywhere below (old sessions, or the file was moved). A candidate
+    is accepted only if its SHA-256 matches the session's, so a same-named different file is never
+    paired with the pupil data. None (with a printed reason) if nothing matches."""
     stimuli = stimuli or RIG / "stimuli"
-    rel = info.get("audio_path")
-    if rel and (stimuli / rel).exists():
-        return stimuli / rel
-    name = info["audio_file"]
-    hits = sorted(stimuli.rglob(name)) if stimuli.is_dir() else []
-    return hits[0] if hits else None
+    want, name, rel = info.get("audio_sha256"), info["audio_file"], info.get("audio_path")
+    first = [stimuli / rel] if rel and (stimuli / rel).is_file() else []
+    if rel and not first:
+        print(f"warning: recorded audio_path {rel} is missing; searching {stimuli} for {name}")
+    others = sorted(p for p in stimuli.rglob("*") if p.is_file() and p.name == name) if stimuli.is_dir() else []
+    for cand in first + [p for p in others if p not in first]:
+        if want is None or _sha256(cand) == want:
+            return cand
+        print(f"warning: {cand} is not the file this session played (SHA-256 differs); skipped")
+    return None
 
 
 def find_textgrid(audio, audio_file):
