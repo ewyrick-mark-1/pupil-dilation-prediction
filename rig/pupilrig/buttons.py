@@ -33,7 +33,3 @@ class HoldDetector:
             self._fired = True
             return True
         return False
-
-
-def bits(mask: int) -> list:
-    return [i for i in range(64) if mask >> i & 1]

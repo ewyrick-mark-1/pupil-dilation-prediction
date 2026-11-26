@@ -1,0 +1,35 @@
+{
+  "controller_type": "knuckles",
+  "name": "Pupil rig default bindings for Index controllers",
+  "description": "A (either hand) = mind wandering, B (either hand) = stop, haptic confirmation on both hands.",
+  "bindings": {
+    "/actions/rig": {
+      "sources": [
+        {
+          "path": "/user/hand/left/input/a",
+          "mode": "button",
+          "inputs": { "click": { "output": "/actions/rig/in/mind_wander" } }
+        },
+        {
+          "path": "/user/hand/right/input/a",
+          "mode": "button",
+          "inputs": { "click": { "output": "/actions/rig/in/mind_wander" } }
+        },
+        {
+          "path": "/user/hand/left/input/b",
+          "mode": "button",
+          "inputs": { "click": { "output": "/actions/rig/in/stop" } }
+        },
+        {
+          "path": "/user/hand/right/input/b",
+          "mode": "button",
+          "inputs": { "click": { "output": "/actions/rig/in/stop" } }
+        }
+      ],
+      "haptics": [
+        { "output": "/actions/rig/out/haptic", "path": "/user/hand/left/output/haptic" },
+        { "output": "/actions/rig/out/haptic", "path": "/user/hand/right/output/haptic" }
+      ]
+    }
+  }
+}

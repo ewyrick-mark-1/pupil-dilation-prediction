@@ -1,4 +1,4 @@
-from pupilrig.buttons import EdgeDebouncer, HoldDetector, bits
+from pupilrig.buttons import EdgeDebouncer, HoldDetector
 
 S = 1_000_000_000
 
@@ -27,9 +27,3 @@ def test_release_resets_hold():
     assert not h.update(True, int(1.5 * S))
     assert not h.update(True, int(3.4 * S))
     assert h.update(True, int(3.5 * S))
-
-
-def test_bits():
-    assert bits(0) == []
-    assert bits(0b10) == [1]
-    assert bits((1 << 33) | 1) == [0, 33]

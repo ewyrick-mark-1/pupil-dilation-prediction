@@ -137,8 +137,7 @@ def main(argv=None):
         selector = Selector([p.name for p in files], minutes=cfg.default_minutes)
         mw = EdgeDebouncer(int(cfg.mw_debounce_s * 1e9))
         hold = HoldDetector(int(cfg.stop_hold_s * 1e9))
-        mw_bit, stop_bit = 1 << cfg.mw_button_bit, 1 << cfg.stop_button_bit
-        prev_right = 0
+        prev_mw = False
         frames = FrameTracker()
         vr.show_panel(selector.render())
 
@@ -176,15 +175,15 @@ def main(argv=None):
                         selector.warning = warning
                         vr.show_panel(selector.render())
 
-            right = vr.pressed("right")
-            if session.state == AUDIO and right & mw_bit and not prev_right & mw_bit:
+            mw_down, stop_down = vr.buttons()
+            if session.state == AUDIO and mw_down and not prev_mw:
                 if mw.accept(now):
                     session.mind_wander()
                 else:
                     session.log.event(now, "mind_wander_ignored", "debounce")
-            prev_right = right
+            prev_mw = mw_down
 
-            if hold.update(bool(vr.pressed("left") & stop_bit), now) or vr.esc_pressed():
+            if hold.update(stop_down, now) or vr.esc_pressed():
                 if session.state in (SELECT, DONE):
                     break
                 session.manual_stop()

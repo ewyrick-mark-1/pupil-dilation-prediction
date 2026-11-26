@@ -101,11 +101,11 @@ thread.
    flash on and off is logged. In post, the pupillary light reflex in the
    logged data gives the end-to-end lag between camera and log.
 4. **AUDIO.** Playback with onset logged at DAC time.
-   - Mind wandering: right-controller **B**. Each press is logged, a short
+   - Mind wandering: **A** on either controller. Each press is logged, a short
      haptic pulse confirms it, and the audio does not pause. Presses within
      1 s of the previous accepted press are ignored.
    - Stop conditions, whichever happens first: the session time limit, the
-     audio ending, or a manual stop (hold left-controller **B** for 2 s, or
+     audio ending, or a manual stop (hold **B** on either controller for 2 s, or
      Esc in the rig's desktop window). Index controllers have no menu button.
      After DONE, the same hold or Esc exits the app.
    - The time limit covers the AUDIO phase only. Adaptation, sync flashes, and
@@ -172,7 +172,7 @@ not affect timing.
      fills, created under a test-only name: rows are logged on change, gaps are
      detected, and the startup check rejects a bad layout.
 2. **Hardware smoke test.** A 3-minute session with a short clip. The three
-   sync flashes must appear as constrictions in `eye.csv`, B presses must
+   sync flashes must appear as constrictions in `eye.csv`, A presses must
    appear in `events.csv`, and the session must end on its own.
 3. **Audio onset check (optional).** Loop the audio output back to line-in and
    compare against the logged DAC onset.

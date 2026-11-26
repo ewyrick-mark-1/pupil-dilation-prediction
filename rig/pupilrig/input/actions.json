@@ -1,0 +1,22 @@
+{
+  "default_bindings": [
+    { "controller_type": "knuckles", "binding_url": "bindings_knuckles.json" }
+  ],
+  "action_sets": [
+    { "name": "/actions/rig", "usage": "leftright" }
+  ],
+  "actions": [
+    { "name": "/actions/rig/in/mind_wander", "type": "boolean" },
+    { "name": "/actions/rig/in/stop", "type": "boolean" },
+    { "name": "/actions/rig/out/haptic", "type": "vibration" }
+  ],
+  "localization": [
+    {
+      "language_tag": "en_US",
+      "/actions/rig": "Pupil rig",
+      "/actions/rig/in/mind_wander": "Mind wandering",
+      "/actions/rig/in/stop": "Stop session",
+      "/actions/rig/out/haptic": "Confirm buzz"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 """SteamVR scene (gray field + fixation dot, white flashes), the start panel overlay,
-controller buttons and haptics. Hardware-bound: checked with `python -m pupilrig.vr`.
+controller actions (SteamVR Input) and haptics. Hardware-bound: checked with `python -m pupilrig.vr`.
 """
 import tempfile
 import time
@@ -10,14 +10,16 @@ import numpy as np
 import openvr
 from OpenGL import GL
 
-from .buttons import bits
 from .frames import eye_image, white_image
 from .selector import render_message
 
 EYES = (openvr.Eye_Left, openvr.Eye_Right)
 PANEL_WIDTH_M = 1.2
 PANEL_DISTANCE_M = 1.5
-HAPTIC_US = 3000
+HAPTIC_S = 0.05
+HAPTIC_HZ = 150.0
+ACTIONS_JSON = Path(__file__).resolve().parent / "input" / "actions.json"
+ACTION_SET = "/actions/rig"
 
 
 def _event_names(names):
@@ -76,6 +78,7 @@ class VR:
         except openvr.OpenVRError as e:
             glfw.terminate()
             raise VRUnavailable(f"SteamVR not available: {e}") from e
+        self._init_input()
         self.compositor = openvr.VRCompositor()
         self.overlay = openvr.VROverlay()
 
@@ -104,18 +107,37 @@ class VR:
         self._panel_h = 0
         self._esc_down = False
 
+    def _init_input(self):
+        try:
+            self._input = openvr.VRInput()
+            self._input.setActionManifestPath(str(ACTIONS_JSON))
+            self._mind_wander = self._input.getActionHandle("/actions/rig/in/mind_wander")
+            self._stop = self._input.getActionHandle("/actions/rig/in/stop")
+            self._haptic = self._input.getActionHandle("/actions/rig/out/haptic")
+            active = openvr.VRActiveActionSet_t()
+            active.ulActionSet = self._input.getActionSetHandle(ACTION_SET)
+            # pyopenvr's updateActionState only honours a ctypes array (a bare struct is ignored)
+            self._active_sets = (openvr.VRActiveActionSet_t * 1)(active)
+        except openvr.OpenVRError as e:
+            openvr.shutdown()
+            glfw.terminate()
+            raise VRUnavailable(f"SteamVR Input setup failed: {e}") from e
+
     # -- session collaborator --------------------------------------------------
     def set_mode(self, mode):
         if mode == "saved":
             self.mode = "gray"
-            self.show_panel(render_message("Session saved. Hold left B or press Esc to exit."))
+            self.show_panel(render_message("Session saved. Hold B or press Esc to exit."))
         else:
             self.mode = mode
 
     def haptic(self):
-        idx = self._hand_index("right")
-        if idx is not None:
-            self.system.triggerHapticPulse(idx, 0, HAPTIC_US)
+        """Short buzz on both controllers (the binding routes it to each hand)."""
+        try:
+            self._input.triggerHapticVibrationAction(
+                self._haptic, 0.0, HAPTIC_S, HAPTIC_HZ, 1.0, openvr.k_ulInvalidInputValueHandle)
+        except openvr.error_code.InputError:
+            pass   # no controller / action inactive: the press is logged regardless
 
     # -- panel ----------------------------------------------------------------
     def show_panel(self, image):
@@ -185,12 +207,14 @@ class VR:
                 out.append(("click", x, y))
         return out
 
-    def pressed(self, hand):
-        idx = self._hand_index(hand)
-        if idx is None:
-            return 0
-        ok, state = self.system.getControllerState(idx)
-        return state.ulButtonPressed if ok else 0
+    def buttons(self):
+        """(mind_wander_down, stop_down): the action is held on either hand. Call once per loop."""
+        try:
+            self._input.updateActionState(self._active_sets)
+            return tuple(bool(self._input.getDigitalActionData(
+                h, openvr.k_ulInvalidInputValueHandle).bState) for h in (self._mind_wander, self._stop))
+        except openvr.error_code.InputError:
+            return False, False   # transient (e.g. input focus on the dashboard): read as released
 
     def esc_pressed(self):
         down = glfw.get_key(self.window, glfw.KEY_ESCAPE) == glfw.PRESS
@@ -210,15 +234,9 @@ class VR:
         finally:
             glfw.terminate()
 
-    def _hand_index(self, hand):
-        role = (openvr.TrackedControllerRole_LeftHand if hand == "left"
-                else openvr.TrackedControllerRole_RightHand)
-        idx = self.system.getTrackedDeviceIndexForControllerRole(role)
-        return None if idx == openvr.k_unTrackedDeviceIndexInvalid else idx
-
 
 def _demo():
-    """Hardware check: gray + dot, a white flash every 5 s, the start panel, button bits, haptics."""
+    """Hardware check: gray + dot, a white flash every 5 s, the start panel, A / B actions, haptics."""
     from .config import Config
     from .selector import Selector
 
@@ -226,9 +244,11 @@ def _demo():
     vr = VR(cfg)
     sel = Selector(["example_a.wav", "example_b.mp3"])
     vr.show_panel(sel.render())
-    prev = {"left": 0, "right": 0}
+    prev = (False, False)
     t0 = time.monotonic()
-    print("Click the panel with the laser; press controller buttons; Esc in the desktop window quits.")
+    print("Demo: the menu never advances (Start is only logged) and the white flash repeats every 5 s;")
+    print("that is just a loop to look at. Click the panel with the laser; press A / B on either")
+    print("controller (A buzzes); Esc in the desktop window quits.")
     try:
         while not vr.esc_pressed():
             for ev in vr.poll():
@@ -239,14 +259,13 @@ def _demo():
                     if sel.click(ev[1], ev[2]):
                         print("  -> Start pressed")
                     vr.show_panel(sel.render())
-            for hand in prev:
-                mask = vr.pressed(hand)
-                if mask != prev[hand]:
-                    print(f"{hand} buttons down: {bits(mask)}")
-                    bit = 1 << cfg.mw_button_bit
-                    if hand == "right" and mask & bit and not prev[hand] & bit:
+            now = vr.buttons()
+            for name, was, is_down in zip(("A", "B"), prev, now):
+                if is_down != was:
+                    print(f"{name} {'down' if is_down else 'up'}")
+                    if name == "A" and is_down:
                         vr.haptic()
-                    prev[hand] = mask
+            prev = now
             vr.set_mode("white" if (time.monotonic() - t0) % 5 < 0.2 else "gray")
             vr.frame()
     finally:

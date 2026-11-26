@@ -17,6 +17,32 @@ python -m venv .venv
 Put audio files (`.wav`, `.flac`, `.mp3`, `.ogg`) in `rig/stimuli/`. They
 are not committed.
 
+## Stimuli
+
+The audio is the Natural Stories corpus (Futrell et al. 2021; CC BY-NC-SA
+4.0), cloned next to this repo:
+
+```powershell
+git clone https://github.com/languageMIT/naturalstories ..\..\naturalstories
+```
+
+Pinned commit: `4700daad696e942f5aba23c957a7423d0de66612` (2025-05-13,
+"update alignment").
+
+- Audio: `naturalstories/audio/1.wav` … `10.wav`. Each is mono, 16-bit,
+  44.1 kHz, and 4.5–6.5 min long, about 56 min in total. Copy the ones
+  you want into `rig/stimuli/` (e.g. `naturalstories_01.wav`).
+- Word timings: `naturalstories/audio/N_aligned.TextGrid`. These have
+  `words` and `phones` tiers. Word labels are `WORD / story.position`,
+  sometimes with a `.word` suffix (`IF / 1.1`, `ADMIRAL / 9.344.word`;
+  about 12% have the suffix, and a few labels per story match neither
+  form, so check them when parsing). story.position matches
+  `item`.`zone` in `surprisal-rt/data/processed_wordinfo.tsv` and the
+  codes in `naturalstories/words.tsv`.
+- Word onset on the rig clock = `audio_onset` t_ns (events.csv) + the
+  word's TextGrid `xmin` × 1e9. `session.json` records the SHA-256 of the
+  file that was played.
+
 ## Run a session
 
 1. Start SteamVR with the Beyond connected and Bigscreen's software running.
@@ -29,8 +55,8 @@ gray baseline → "Session saved".
 
 | Control | Action |
 |---|---|
-| Right **B** | Mind wandering (haptic pulse confirms; presses within 1 s are ignored) |
-| Hold left **B** 2 s, or Esc in the desktop window | Stop now. On the panel or after "Session saved", exits. |
+| **A**, either hand | Mind wandering (haptic pulse confirms; presses within 1 s are ignored) |
+| Hold **B** 2 s, either hand, or Esc in the desktop window | Stop now. On the panel or after "Session saved", exits. |
 
 ## Output: `rig/sessions/<YYYY-MM-DD_HHMMSS>/`
 
@@ -48,7 +74,7 @@ gray baseline → "Session saved".
     `callback_time`), `audio_end`/`audio_stopped`, `audio_error`,
     `audio_status` (PortAudio underrun/overflow flags), `audio_phase_end`
     (detail = why audio ended: `audio_end`/`time_limit`).
-  - `mind_wander`; `mind_wander_ignored` (right B pressed during audio but
+  - `mind_wander`; `mind_wander_ignored` (A pressed during audio but
     rejected by the 1 s debounce).
   - `gaze_gap_start`/`gaze_gap_end`.
   - `vr_frame_error` (SteamVR compositor refused a frame, e.g. dashboard open;
@@ -75,9 +101,12 @@ the session with `audio_error`.
 
 ## Hardware checks
 
-- `python -m pupilrig.vr`: gray + dot, a flash every 5 s, the panel, and the
-  printed button bits. Use it if a SteamVR update changes button mapping
-  (set `mw_button_bit` / `stop_button_bit` in config).
+- `python -m pupilrig.vr`: gray + dot, a flash every 5 s, the panel, and printed
+  `A down` / `B down` lines (A buzzes) from the SteamVR Input actions. The
+  menu never advances and the flash repeats: it is a loop, not a session.
+  Buttons are SteamVR Input actions (`pupilrig/input/`), with default Index
+  bindings. To rebind, open SteamVR's controller-binding UI for this app
+  (Settings > Controllers > Manage Controller Bindings).
 - `python -m pupilrig.audio stimuli/<file>`: plays 10 s and prints the onset
   source (`dac` expected).
 - The spec's loopback onset check (audio onset vs. what is really heard) is
