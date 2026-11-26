@@ -56,7 +56,7 @@ gray baseline → "Session saved".
 | Control | Action |
 |---|---|
 | **A**, either hand | Mind wandering (haptic pulse confirms; presses within 1 s are ignored) |
-| Hold **B** 2 s, either hand, or Esc in the desktop window | Stop now. On the panel or after "Session saved", exits. |
+| Hold **B** 2 s, either hand, or Esc in the desktop window | Stop now. After "Session saved", exits. On the start panel only **Esc** exits: while the clickable panel is up, SteamVR's laser pointer takes the controllers and the rig's A/B actions go inactive. |
 
 ## Output: `rig/sessions/<YYYY-MM-DD_HHMMSS>/`
 

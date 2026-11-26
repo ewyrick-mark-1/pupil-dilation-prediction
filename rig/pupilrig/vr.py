@@ -101,8 +101,6 @@ class VR:
 
         self._panel = self.overlay.createOverlay("pupilrig.panel", "Pupil rig")
         self.overlay.setOverlayWidthInMeters(self._panel, PANEL_WIDTH_M)
-        self.overlay.setOverlayInputMethod(self._panel, openvr.VROverlayInputMethod_Mouse)
-        self.overlay.setOverlayFlag(self._panel, openvr.VROverlayFlags_MakeOverlaysInteractiveIfVisible, True)
         m = openvr.HmdMatrix34_t()
         m.m[0][0] = m.m[1][1] = m.m[2][2] = 1.0
         m.m[2][3] = -PANEL_DISTANCE_M
@@ -131,7 +129,10 @@ class VR:
     def set_mode(self, mode):
         if mode == "saved":
             self.mode = "gray"
-            self.show_panel(render_message("Session saved. Hold B or press Esc to exit."))
+            # not clickable: an interactive overlay puts SteamVR in laser mode, which makes the
+            # rig's actions inactive, so "hold B to exit" would never arrive (seen on hardware)
+            self.show_panel(render_message("Session saved. Hold B or press Esc to exit."),
+                            interactive=False)
         else:
             self.mode = mode
 
@@ -150,7 +151,11 @@ class VR:
         return self._read_problem or self._haptic_problem
 
     # -- panel ----------------------------------------------------------------
-    def show_panel(self, image):
+    def show_panel(self, image, interactive=True):
+        """interactive=True enables the laser pointer (and disables the rig's A/B actions)."""
+        self.overlay.setOverlayInputMethod(
+            self._panel, openvr.VROverlayInputMethod_Mouse if interactive else openvr.VROverlayInputMethod_None)
+        self.overlay.setOverlayFlag(self._panel, openvr.VROverlayFlags_MakeOverlaysInteractiveIfVisible, interactive)
         image.save(self._panel_png)
         self._panel_h = image.height
         scale = openvr.HmdVector2_t()
