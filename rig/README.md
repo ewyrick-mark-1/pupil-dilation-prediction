@@ -51,7 +51,8 @@ Pinned commit: `4700daad696e942f5aba23c957a7423d0de66612` (2025-05-13,
 3. In the headset, pick a file and length on the panel and press Start.
 
 Phases: 2 min gray adaptation → 3 white sync flashes (15 s) → audio → 30 s
-gray baseline → "Session saved".
+gray baseline → 3 white end flashes (15 s, indices 3-5 in `events.csv`) → "Session saved".
+A manual stop during the baseline or end flashes still ends the session with the audio phase's reason.
 
 | Control | Action |
 |---|---|

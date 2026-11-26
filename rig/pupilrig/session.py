@@ -6,8 +6,8 @@ Pure logic over injected collaborators so it can be tested with a fake clock:
   log:   event(t_ns, name, detail), close()
 The app calls tick() once per rendered frame.
 """
-SELECT, ADAPT, SYNC_FLASH, AUDIO, POST_BASELINE, DONE = (
-    "SELECT", "ADAPT", "SYNC_FLASH", "AUDIO", "POST_BASELINE", "DONE")
+SELECT, ADAPT, SYNC_FLASH, AUDIO, POST_BASELINE, END_FLASH, DONE = (
+    "SELECT", "ADAPT", "SYNC_FLASH", "AUDIO", "POST_BASELINE", "END_FLASH", "DONE")
 S = 1_000_000_000
 
 
@@ -57,13 +57,8 @@ class Session:
             if elapsed >= c.adapt_s * S:
                 self._enter(SYNC_FLASH, now)
         elif self.state == SYNC_FLASH:
-            interval = int(c.flash_interval_s * S)
-            k = elapsed // interval
-            if k >= c.flash_count:
-                self._set_white(False, now)
+            if self._flash_schedule(elapsed, now, 0):
                 self._enter(AUDIO, now)
-            else:
-                self._set_white(elapsed - k * interval < c.flash_on_s * S, now, k)
         elif self.state == AUDIO:
             if self.audio.error:
                 self.end("audio_error", self.audio.error)
@@ -73,6 +68,9 @@ class Session:
                 self._end_audio("time_limit", now)
         elif self.state == POST_BASELINE:
             if elapsed >= c.post_baseline_s * S:
+                self._enter(END_FLASH, now)
+        elif self.state == END_FLASH:
+            if self._flash_schedule(elapsed, now, c.flash_count):   # indices continue after the start flashes
                 self.end(self.end_reason)
 
     def mind_wander(self) -> bool:
@@ -84,7 +82,7 @@ class Session:
         return True
 
     def manual_stop(self):
-        if self.state == POST_BASELINE:
+        if self.state in (POST_BASELINE, END_FLASH):
             self.end(self.end_reason)
         else:
             self.end("manual")
@@ -126,6 +124,18 @@ class Session:
         self.end_reason = reason
         self.log.event(now, "audio_phase_end", reason)
         self._enter(POST_BASELINE, now)
+
+    def _flash_schedule(self, elapsed, now, first_index):
+        """Drive the flash_count x flash_on_s flashes, one per flash_interval_s, for a flash phase
+        that began `elapsed` ago. Returns True once the phase's schedule is over."""
+        c = self.cfg
+        interval = int(c.flash_interval_s * S)
+        k = elapsed // interval
+        if k >= c.flash_count:
+            self._set_white(False, now)
+            return True
+        self._set_white(elapsed - k * interval < c.flash_on_s * S, now, first_index + k)
+        return False
 
     def _set_white(self, on, now, k=None):
         if on == self._white:

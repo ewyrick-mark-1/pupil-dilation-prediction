@@ -109,10 +109,17 @@ thread.
      Esc in the rig's desktop window). Index controllers have no menu button.
      After DONE, the same hold or Esc exits the app.
    - The time limit covers the AUDIO phase only. Adaptation, sync flashes, and
-     the post-baseline add to it.
+     the post-baseline and end flashes add to it.
 5. **POST_BASELINE, 30 s.** Gray field with the fixation dot. Skipped after a
    manual stop.
-6. **DONE.** Files are flushed and the overlay shows "Session saved".
+6. **END_FLASH, 15 s.** The same three 200 ms flashes as SYNC_FLASH (at 0, 5
+   and 10 s), logged as `flash_on`/`flash_off` with indices 3, 4 and 5 so they
+   are distinguishable from the start flashes. They give a second lag
+   measurement at the end of the session. Reached only after a natural end
+   (audio end or time limit); a manual stop, VR loss, gaze loss or crash skips
+   them. A manual stop during POST_BASELINE or END_FLASH ends the session with
+   the audio phase's original end reason.
+7. **DONE.** Files are flushed and the overlay shows "Session saved".
 
 The rig never excludes data. Deciding which samples to drop around
 mind-wandering presses (for example a 5–15 s window before each press, with a
