@@ -36,6 +36,37 @@ def _sha256(path):
     return h.hexdigest()
 
 
+BIGSCREEN_TOP = ("refresh_rate", "brightness", "ipd_mm", "overdrive")
+BIGSCREEN_ET = ("et_enabled", "et_smoothing_enabled", "et_smoothing_intensity", "et_blink_mode",
+                "et_left_eye_enabled", "et_right_eye_enabled", "et_use_cpu", "et_selected_model",
+                "et_publish_memmap", "et_require_steamvr_presence")
+
+
+def read_bigscreen(path):
+    """Whitelisted eye-tracking settings from Bigscreen's beyond_settings.json, or {"error": ...}.
+    The file also holds an auth token (et_user_token): only the keys above are ever copied."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("top level is not an object")
+        et = data.get("eyetracking")
+        et = et if isinstance(et, dict) else {}
+        out = {k: data[k] for k in BIGSCREEN_TOP if k in data}
+        out.update({k: et[k] for k in BIGSCREEN_ET if k in et})
+        return out
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}"[:300]}
+
+
+def bigscreen_warnings(settings):
+    out = []
+    if "error" in settings:
+        out.append(f"warning: could not read Bigscreen settings: {settings['error']}")
+    if settings.get("et_smoothing_enabled"):
+        out.append("warning: Bigscreen eye-tracking smoothing is ON; it adds unmeasured lag to the pupil data.")
+    return out
+
+
 def _rig_commit():
     try:
         return subprocess.run(["git", "rev-parse", "HEAD"], cwd=RIG_DIR, capture_output=True,
@@ -48,11 +79,15 @@ def open_session(sessions_dir, clock, cfg, audio_path, stimuli_dir, minutes, ste
     start_wall, start_perf = clock.wall_ns(), clock.now_ns()
     folder = sessions_dir / datetime.fromtimestamp(start_wall / 1e9).strftime("%Y-%m-%d_%H%M%S")
     folder.mkdir(parents=True)
+    bigscreen = read_bigscreen(cfg.bigscreen_settings)
+    for w in bigscreen_warnings(bigscreen):
+        print(w)
     info = {
         "audio_file": audio_path.name, "audio_path": audio_path.relative_to(stimuli_dir).as_posix(),
         "audio_sha256": _sha256(audio_path),
         "session_minutes": minutes, "gray_level": cfg.gray_level, "config": asdict(cfg),
         "rig_commit": _rig_commit(), "python": sys.version, "steamvr": steamvr, "display_timing": display_timing,
+        "bigscreen": bigscreen,
         "shm_name": NAME, "shm_format": FMT,
         "start_wall_ns": start_wall, "start_perf_ns": start_perf,
     }
@@ -153,6 +188,9 @@ def main(argv=None):
             print(f"  - {p}")
         print(f"  last raw sample: {view.read().hex()}")
         return 1
+
+    for w in bigscreen_warnings(read_bigscreen(cfg.bigscreen_settings)):
+        print(w)
 
     from .audio import AudioPlayer
     from .vr import INPUT_WARNING, VR, VRUnavailable

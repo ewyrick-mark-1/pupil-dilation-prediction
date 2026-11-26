@@ -41,3 +41,8 @@ def test_audio_device_setting(tmp_path):
     p = tmp_path / "config.json"
     p.write_text(json.dumps({"audio_device": "Beyond"}))
     assert load_config(p).audio_device == "Beyond"
+
+
+def test_bigscreen_settings_default_path():
+    assert Config().bigscreen_settings == (r"C:\Program Files (x86)\Steam\steamapps\common"
+                                           r"\Bigscreen Beyond Driver\bin\beyond_settings.json")

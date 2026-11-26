@@ -21,6 +21,8 @@ class Config:
     gaze_lost_s: float = 60.0
     default_minutes: int = 20
     audio_device: str | None = None   # substring of an output device name; None = WASAPI default
+    bigscreen_settings: str = (r"C:\Program Files (x86)\Steam\steamapps\common"
+                               r"\Bigscreen Beyond Driver\bin\beyond_settings.json")
     panel_flip_y: bool = True      # OpenVR overlay mouse y starts at the bottom
 
 

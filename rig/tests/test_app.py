@@ -101,3 +101,80 @@ def test_open_session_records_audio_path_relative_to_stimuli(tmp_path):
     info = json.loads((folder / "session.json").read_text())
     assert info["audio_file"] == "naturalstories_01.wav"
     assert info["audio_path"] == "naturalstories/naturalstories_01.wav"
+
+
+BIGSCREEN_FULL = {
+    "refresh_rate": 90, "brightness": 80, "ipd_mm": 63.5, "overdrive": True, "secret_top": "x",
+    "eyetracking": {
+        "et_enabled": True, "et_smoothing_enabled": False, "et_smoothing_intensity": 0.5,
+        "et_blink_mode": 1, "et_left_eye_enabled": True, "et_right_eye_enabled": True,
+        "et_use_cpu": False, "et_selected_model": "m1", "et_publish_memmap": True,
+        "et_require_steamvr_presence": False,
+        "et_user_token": "SECRET-TOKEN-123", "et_other": 5,
+    },
+}
+
+
+def test_read_bigscreen_whitelists_and_never_copies_token(tmp_path):
+    from pupilrig.app import read_bigscreen
+    f = tmp_path / "beyond_settings.json"
+    f.write_text(json.dumps(BIGSCREEN_FULL))
+    out = read_bigscreen(f)
+    assert out == {"refresh_rate": 90, "brightness": 80, "ipd_mm": 63.5, "overdrive": True,
+                   "et_enabled": True, "et_smoothing_enabled": False, "et_smoothing_intensity": 0.5,
+                   "et_blink_mode": 1, "et_left_eye_enabled": True, "et_right_eye_enabled": True,
+                   "et_use_cpu": False, "et_selected_model": "m1", "et_publish_memmap": True,
+                   "et_require_steamvr_presence": False}
+    assert "SECRET-TOKEN-123" not in json.dumps(out)
+
+
+def test_read_bigscreen_records_only_keys_present(tmp_path):
+    from pupilrig.app import read_bigscreen
+    f = tmp_path / "b.json"
+    f.write_text(json.dumps({"brightness": 50, "eyetracking": {"et_enabled": True, "et_user_token": "T"}}))
+    assert read_bigscreen(f) == {"brightness": 50, "et_enabled": True}
+    f.write_text(json.dumps({"brightness": 50, "eyetracking": None}))
+    assert read_bigscreen(f) == {"brightness": 50}
+
+
+def test_read_bigscreen_error_never_raises_and_never_leaks(tmp_path):
+    from pupilrig.app import read_bigscreen
+    out = read_bigscreen(tmp_path / "missing.json")
+    assert list(out) == ["error"] and out["error"]
+    bad = tmp_path / "bad.json"
+    bad.write_text('{"eyetracking": {"et_user_token": "SECRET-TOKEN-123"')   # truncated
+    out = read_bigscreen(bad)
+    assert list(out) == ["error"] and "SECRET-TOKEN-123" not in out["error"]
+    bad.write_text("[1, 2]")
+    assert list(read_bigscreen(bad)) == ["error"]
+
+
+def test_bigscreen_warnings(tmp_path):
+    from pupilrig.app import bigscreen_warnings
+    assert bigscreen_warnings({"et_smoothing_enabled": False}) == []
+    assert any("smoothing" in w for w in bigscreen_warnings({"et_smoothing_enabled": True}))
+    assert any("nope" in w for w in bigscreen_warnings({"error": "nope"}))
+
+
+def test_open_session_records_bigscreen_settings(tmp_path):
+    src = tmp_path / "beyond_settings.json"
+    src.write_text(json.dumps(BIGSCREEN_FULL))
+    audio = tmp_path / "story.wav"
+    audio.write_bytes(b"abc")
+    folder, log = open_session(tmp_path / "sessions", FakeClock(), Config(bigscreen_settings=str(src)),
+                               audio, tmp_path, 20, "x", {})
+    log.close()
+    text = (folder / "session.json").read_text()
+    info = json.loads(text)
+    assert info["bigscreen"]["refresh_rate"] == 90 and info["bigscreen"]["et_smoothing_enabled"] is False
+    assert "SECRET-TOKEN-123" not in text and "et_user_token" not in text
+
+
+def test_open_session_records_bigscreen_error(tmp_path):
+    audio = tmp_path / "story.wav"
+    audio.write_bytes(b"abc")
+    folder, log = open_session(tmp_path / "sessions", FakeClock(),
+                               Config(bigscreen_settings=str(tmp_path / "gone.json")),
+                               audio, tmp_path, 20, "x", {})
+    log.close()
+    assert list(json.loads((folder / "session.json").read_text())["bigscreen"]) == ["error"]
