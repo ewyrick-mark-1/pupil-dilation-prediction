@@ -17,8 +17,8 @@ python -m venv .venv
 Put audio files (`.wav`, `.flac`, `.mp3`, `.ogg`) in `rig/stimuli/`, in subfolders
 such as `stimuli/naturalstories/` (a same-stem `.TextGrid` beside the audio is optional). They
 are not committed. The start panel lists them by relative path, 8 per page (`<` `>`),
-with a filled circle if that exact file (by SHA-256) was recorded to its end and an
-outline circle if only partially.
+with a filled circle if that exact file (by SHA-256) once played to its natural end (`audio_end`) and an
+outline circle if audio started but was cut short (time limit, manual stop, error).
 
 ## Stimuli
 

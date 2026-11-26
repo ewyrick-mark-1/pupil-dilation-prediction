@@ -2,19 +2,16 @@
 import csv
 import json
 
-COMPLETE_ENDS = {"audio_end", "time_limit"}
-
-
 def _session_status(folder):
-    """None (never reached audio), "complete" or "partial". Raises on unreadable files."""
+    """None (never reached audio), "complete" (the audio played to its natural end: an audio_end
+    event, whatever ended the session afterwards) or "partial". Raises on unreadable files."""
     info = json.loads((folder / "session.json").read_text())
     sha = info["audio_sha256"]
     with open(folder / "events.csv", newline="") as f:
         events = [(r["event"], r["detail"]) for r in csv.DictReader(f)]
     if not any(e == "audio_onset" for e, _ in events):
         return sha, None
-    ended = any(e == "session_end" and d in COMPLETE_ENDS for e, d in events)
-    return sha, "complete" if ended else "partial"
+    return sha, "complete" if any(e == "audio_end" for e, _ in events) else "partial"
 
 
 def recorded_status(sessions_dir):
