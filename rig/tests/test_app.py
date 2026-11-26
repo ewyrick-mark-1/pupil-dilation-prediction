@@ -14,16 +14,25 @@ def test_find_stimuli_filters_and_sorts(tmp_path):
     assert [p.name for p in find_stimuli(tmp_path)] == ["a.WAV", "b.mp3", "c.flac"]
 
 
+def test_find_stimuli_is_recursive_and_sorted_by_relative_path(tmp_path):
+    for n in ["z.wav", "Beta/b.wav", "alpha/a.mp3", "alpha/sub/c.flac", "alpha/x.TextGrid"]:
+        f = tmp_path / n
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"x")
+    got = [p.relative_to(tmp_path).as_posix() for p in find_stimuli(tmp_path)]
+    assert got == ["alpha/a.mp3", "alpha/sub/c.flac", "Beta/b.wav", "z.wav"]
+
+
 def test_open_session_writes_metadata_and_log(tmp_path):
     audio = tmp_path / "story.wav"
     audio.write_bytes(b"abc")
     clock = FakeClock()
-    folder, log = open_session(tmp_path / "sessions", clock, Config(), audio, 20, "2.7.4",
+    folder, log = open_session(tmp_path / "sessions", clock, Config(), audio, tmp_path, 20, "2.7.4",
                                  {"display_frequency_hz": 90.0, "seconds_from_vsync_to_photons": 0.011})
     log.close()
     assert folder.parent == tmp_path / "sessions"
     info = json.loads((folder / "session.json").read_text())
-    assert info["audio_file"] == "story.wav"
+    assert info["audio_file"] == "story.wav" and info["audio_path"] == "story.wav"
     assert info["audio_sha256"] == hashlib.sha256(b"abc").hexdigest()
     assert info["session_minutes"] == 20 and info["gray_level"] == 128
     assert info["shm_format"] == FMT and info["steamvr"] == "2.7.4"
@@ -80,3 +89,15 @@ def test_add_session_info_merges_into_session_json(tmp_path):
     (tmp_path / "session.json").write_text(json.dumps({"a": 1}))
     add_session_info(tmp_path, {"audio": {"device": "X"}})
     assert json.loads((tmp_path / "session.json").read_text()) == {"a": 1, "audio": {"device": "X"}}
+
+
+def test_open_session_records_audio_path_relative_to_stimuli(tmp_path):
+    audio = tmp_path / "stimuli" / "naturalstories" / "naturalstories_01.wav"
+    audio.parent.mkdir(parents=True)
+    audio.write_bytes(b"abc")
+    folder, log = open_session(tmp_path / "sessions", FakeClock(), Config(), audio, tmp_path / "stimuli",
+                               20, "x", {})
+    log.close()
+    info = json.loads((folder / "session.json").read_text())
+    assert info["audio_file"] == "naturalstories_01.wav"
+    assert info["audio_path"] == "naturalstories/naturalstories_01.wav"

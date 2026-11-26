@@ -9,7 +9,8 @@ from PIL import Image, ImageDraw, ImageFont
 W, H = 1024, 768
 PRESETS = (10, 20, 30)
 MIN_MINUTES, MAX_MINUTES = 5, 180
-MAX_FILES = 8
+PAGE_SIZE = 8
+ELLIPSIS = "…"
 ROW_H = 56
 
 BG, FG, BTN, HI, WARN = (30, 30, 30), (230, 230, 230), (60, 60, 60), (70, 110, 170), (230, 170, 60)
@@ -32,15 +33,39 @@ def _font(size):
     return ImageFont.load_default(size=size)
 
 
+def _fit(d, text, font, max_w):
+    """Truncate text with an ellipsis so it renders within max_w pixels."""
+    if d.textlength(text, font=font) <= max_w:
+        return text
+    while text and d.textlength(text + ELLIPSIS, font=font) > max_w:
+        text = text[:-1]
+    return text + ELLIPSIS
+
+
 class Selector:
     def __init__(self, files, minutes=20):
-        self.files = list(files)[:MAX_FILES]
+        self.files = list(files)
+        self.page = 0
         self.selected = 0 if self.files else None
         self.minutes = minutes
         self.warning = ""
 
+    @property
+    def pages(self):
+        return max(1, -(-len(self.files) // PAGE_SIZE))
+
+    def _page_indices(self):
+        start = self.page * PAGE_SIZE
+        return range(start, min(start + PAGE_SIZE, len(self.files)))
+
     def buttons(self):
-        bs = [Button(40, 90 + i * ROW_H, 944, ROW_H - 8, "file", i) for i in range(len(self.files))]
+        bs = [Button(40, 90 + row * ROW_H, 944, ROW_H - 8, "file", i)
+              for row, i in enumerate(self._page_indices())]
+        if self.pages > 1:
+            if self.page > 0:
+                bs.append(Button(744, 20, 64, 52, "page", -1))
+            if self.page < self.pages - 1:
+                bs.append(Button(920, 20, 64, 52, "page", 1))
         bs += [Button(40 + j * 140, 580, 120, 64, "minutes", m) for j, m in enumerate(PRESETS)]
         bs += [Button(480, 580, 80, 64, "adjust", -5), Button(700, 580, 80, 64, "adjust", 5)]
         bs.append(Button(744, 670, 240, 72, "start"))
@@ -52,6 +77,8 @@ class Selector:
                 continue
             if b.action == "file":
                 self.selected = b.arg
+            elif b.action == "page":
+                self.page += b.arg
             elif b.action == "minutes":
                 self.minutes = b.arg
             elif b.action == "adjust":
@@ -67,9 +94,13 @@ class Selector:
         f = _font(28)
         title = "Choose audio" if self.files else "No audio files in rig/stimuli/"
         d.text((40, 30), title, font=_font(36), fill=FG)
+        if self.pages > 1:
+            d.text((864, 46), f"page {self.page + 1}/{self.pages}", font=f, fill=FG, anchor="mm")
         for b in self.buttons():
             if b.action == "file":
-                on, label = b.arg == self.selected, self.files[b.arg]
+                on, label = b.arg == self.selected, _fit(d, self.files[b.arg], f, b.w - 32)
+            elif b.action == "page":
+                on, label = False, "<" if b.arg < 0 else ">"
             elif b.action == "minutes":
                 on, label = b.arg == self.minutes, f"{b.arg} min"
             elif b.action == "adjust":

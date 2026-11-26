@@ -22,8 +22,9 @@ AUDIO_EXTS = {".wav", ".flac", ".mp3", ".ogg"}
 
 
 def find_stimuli(folder):
-    return sorted((p for p in folder.glob("*") if p.suffix.lower() in AUDIO_EXTS),
-                  key=lambda p: p.name.lower())
+    """Audio files anywhere under folder, sorted by path relative to it (case-insensitive)."""
+    return sorted((p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in AUDIO_EXTS),
+                  key=lambda p: p.relative_to(folder).as_posix().lower())
 
 
 def _sha256(path):
@@ -42,12 +43,13 @@ def _rig_commit():
         return "unknown"
 
 
-def open_session(sessions_dir, clock, cfg, audio_path, minutes, steamvr, display_timing):
+def open_session(sessions_dir, clock, cfg, audio_path, stimuli_dir, minutes, steamvr, display_timing):
     start_wall, start_perf = clock.wall_ns(), clock.now_ns()
     folder = sessions_dir / datetime.fromtimestamp(start_wall / 1e9).strftime("%Y-%m-%d_%H%M%S")
     folder.mkdir(parents=True)
     info = {
-        "audio_file": audio_path.name, "audio_sha256": _sha256(audio_path),
+        "audio_file": audio_path.name, "audio_path": audio_path.relative_to(stimuli_dir).as_posix(),
+        "audio_sha256": _sha256(audio_path),
         "session_minutes": minutes, "gray_level": cfg.gray_level, "config": asdict(cfg),
         "rig_commit": _rig_commit(), "python": sys.version, "steamvr": steamvr, "display_timing": display_timing,
         "shm_name": NAME, "shm_format": FMT,
@@ -159,14 +161,15 @@ def main(argv=None):
         print(f"error: {e}")
         return 1
 
-    files = find_stimuli(RIG_DIR / "stimuli")
+    stimuli_dir = RIG_DIR / "stimuli"
+    files = find_stimuli(stimuli_dir)
     reader = GazeReader(view, clock, gap_s=cfg.gaze_gap_s)
     audio = AudioPlayer(clock, cfg.audio_device)
     session = Session(cfg, clock, vr, audio)
     reader.start()
 
     try:
-        selector = Selector([p.name for p in files], minutes=cfg.default_minutes)
+        selector = Selector([p.relative_to(stimuli_dir).as_posix() for p in files], minutes=cfg.default_minutes)
         mw = EdgeDebouncer(int(cfg.mw_debounce_s * 1e9))
         hold = HoldDetector(int(cfg.stop_hold_s * 1e9))
         prev_mw = False
@@ -194,6 +197,7 @@ def main(argv=None):
                     if selector.click(e[1], e[2]):
                         path = files[selector.selected]
                         folder, log = open_session(RIG_DIR / "sessions", clock, cfg, path,
+                                                   stimuli_dir,
                                                    selector.minutes, vr.runtime_version(),
                                                    vr.display_timing())
                         print(f"session folder: {folder}")
