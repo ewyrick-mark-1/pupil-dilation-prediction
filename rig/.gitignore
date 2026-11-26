@@ -1,7 +1,10 @@
 .venv/
 __pycache__/
 sessions/
-stimuli/*
+stimuli/**
+!stimuli/**/
 !stimuli/.gitkeep
+!stimuli/**/SOURCE.md
 config.json
+test-config.json
 .pytest_cache/
