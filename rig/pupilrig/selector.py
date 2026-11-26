@@ -10,6 +10,7 @@ W, H = 1024, 768
 PRESETS = (10, 20, 30)
 MIN_MINUTES, MAX_MINUTES = 5, 180
 PAGE_SIZE = 8
+MARK_R, MARK_W = 9, 36   # status marker radius, and the label indent it reserves
 ELLIPSIS = "…"
 ROW_H = 56
 
@@ -43,8 +44,12 @@ def _fit(d, text, font, max_w):
 
 
 class Selector:
-    def __init__(self, files, minutes=20):
+    def __init__(self, files, minutes=20, statuses=None):
+        """statuses: optional list parallel to files of "complete" | "partial" | None."""
         self.files = list(files)
+        self.statuses = list(statuses) if statuses is not None else [None] * len(self.files)
+        if len(self.statuses) != len(self.files):
+            raise ValueError("statuses must be parallel to files")
         self.page = 0
         self.selected = 0 if self.files else None
         self.minutes = minutes
@@ -88,6 +93,15 @@ class Selector:
             return False
         return False
 
+    @staticmethod
+    def _marker(d, b, status):
+        """Filled circle = recorded in full, outline = partial, nothing = never recorded."""
+        if status is None:
+            return
+        cx, cy, r = b.x + 16 + MARK_R, b.y + b.h // 2, MARK_R
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=FG if status == "complete" else None,
+                  outline=FG, width=3)
+
     def render(self):
         img = Image.new("RGB", (W, H), BG)
         d = ImageDraw.Draw(img)
@@ -98,7 +112,7 @@ class Selector:
             d.text((864, 46), f"page {self.page + 1}/{self.pages}", font=f, fill=FG, anchor="mm")
         for b in self.buttons():
             if b.action == "file":
-                on, label = b.arg == self.selected, _fit(d, self.files[b.arg], f, b.w - 32)
+                on, label = b.arg == self.selected, _fit(d, self.files[b.arg], f, b.w - 32 - MARK_W)
             elif b.action == "page":
                 on, label = False, "<" if b.arg < 0 else ">"
             elif b.action == "minutes":
@@ -108,7 +122,11 @@ class Selector:
             else:
                 on, label = self.selected is not None, "Start"
             d.rounded_rectangle((b.x, b.y, b.x + b.w, b.y + b.h), radius=8, fill=HI if on else BTN)
-            d.text((b.x + 16, b.y + b.h // 2), label, font=f, fill=FG, anchor="lm")
+            tx = b.x + 16
+            if b.action == "file":
+                self._marker(d, b, self.statuses[b.arg])
+                tx += MARK_W
+            d.text((tx, b.y + b.h // 2), label, font=f, fill=FG, anchor="lm")
         d.text((40, 545), "Session length", font=f, fill=FG, anchor="lm")
         d.text((630, 612), f"{self.minutes} min", font=f, fill=FG, anchor="mm")
         if self.warning:

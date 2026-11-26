@@ -89,6 +89,31 @@ def test_render_with_pages_and_long_labels():
     assert sel.render().size == (W, H)
 
 
+def test_render_with_markers_pages_and_long_labels():
+    files = ["naturalstories/" + "very_long_name_" * 8 + f"{i}.wav" for i in range(12)]
+    sel = Selector(files, statuses=["complete", "partial", None] * 4)
+    sel.page = 1
+    assert sel.render().size == (W, H)
+    assert Selector(["a.wav"], statuses=["complete"]).render().size == (W, H)
+
+
+def test_statuses_length_must_match_files():
+    import pytest
+    with pytest.raises(ValueError):
+        Selector(["a.wav", "b.wav"], statuses=["complete"])
+
+
+def test_marker_pixels_drawn_for_recorded_files_only():
+    from pupilrig.selector import ROW_H
+    def row_pixels(statuses):
+        sel = Selector(["a.wav", "b.wav", "c.wav"], statuses=statuses)
+        img = sel.render()
+        return [img.crop((48, 90 + i * ROW_H, 88, 90 + i * ROW_H + ROW_H - 8)).tobytes() for i in range(3)]
+    plain, marked = row_pixels(None), row_pixels(["complete", "partial", None])
+    assert marked[0] != plain[0] and marked[1] != plain[1] and marked[2] == plain[2]
+    assert marked[0] != marked[1]
+
+
 def test_render_sizes():
     sel = Selector(["a.wav"])
     sel.warning = "No eye data"

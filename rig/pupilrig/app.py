@@ -14,6 +14,7 @@ from .config import load_config
 from .event_log import EventLog
 from .gaze_reader import (EYE_COLUMNS, FMT, NAME, GazeReader, GazeSourceMissing,
                           SharedMemoryView, check_samples, collect)
+from .history import recorded_status
 from .selector import Selector
 from .session import AUDIO, DONE, SELECT, Session
 
@@ -169,7 +170,10 @@ def main(argv=None):
     reader.start()
 
     try:
-        selector = Selector([p.relative_to(stimuli_dir).as_posix() for p in files], minutes=cfg.default_minutes)
+        recorded = recorded_status(RIG_DIR / "sessions")
+        selector = Selector([p.relative_to(stimuli_dir).as_posix() for p in files],
+                            minutes=cfg.default_minutes,
+                            statuses=[recorded.get(_sha256(p)) for p in files])
         mw = EdgeDebouncer(int(cfg.mw_debounce_s * 1e9))
         hold = HoldDetector(int(cfg.stop_hold_s * 1e9))
         prev_mw = False
