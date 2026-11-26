@@ -62,6 +62,11 @@ def bigscreen_warnings(settings):
     out = []
     if "error" in settings:
         out.append(f"warning: could not read Bigscreen settings: {settings['error']}")
+        return out
+    missing = [k for k in BIGSCREEN_TOP + BIGSCREEN_ET if k not in settings]
+    if missing:
+        out.append(f"warning: Bigscreen settings file lacks {', '.join(missing)} "
+                   "(format changed?); session.json will not record them.")
     if settings.get("et_smoothing_enabled"):
         out.append("warning: Bigscreen eye-tracking smoothing is ON; it adds unmeasured lag to the pupil data.")
     return out
@@ -79,9 +84,7 @@ def open_session(sessions_dir, clock, cfg, audio_path, stimuli_dir, minutes, ste
     start_wall, start_perf = clock.wall_ns(), clock.now_ns()
     folder = sessions_dir / datetime.fromtimestamp(start_wall / 1e9).strftime("%Y-%m-%d_%H%M%S")
     folder.mkdir(parents=True)
-    bigscreen = read_bigscreen(cfg.bigscreen_settings)
-    for w in bigscreen_warnings(bigscreen):
-        print(w)
+    bigscreen = read_bigscreen(cfg.bigscreen_settings)   # warnings were printed at startup
     info = {
         "audio_file": audio_path.name, "audio_path": audio_path.relative_to(stimuli_dir).as_posix(),
         "audio_sha256": _sha256(audio_path),

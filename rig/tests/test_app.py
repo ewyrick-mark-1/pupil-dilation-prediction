@@ -27,7 +27,8 @@ def test_open_session_writes_metadata_and_log(tmp_path):
     audio = tmp_path / "story.wav"
     audio.write_bytes(b"abc")
     clock = FakeClock()
-    folder, log = open_session(tmp_path / "sessions", clock, Config(), audio, tmp_path, 20, "2.7.4",
+    folder, log = open_session(tmp_path / "sessions", clock, Config(bigscreen_settings=str(tmp_path / "none.json")),
+                                 audio, tmp_path, 20, "2.7.4",
                                  {"display_frequency_hz": 90.0, "seconds_from_vsync_to_photons": 0.011})
     log.close()
     assert folder.parent == tmp_path / "sessions"
@@ -95,7 +96,8 @@ def test_open_session_records_audio_path_relative_to_stimuli(tmp_path):
     audio = tmp_path / "stimuli" / "naturalstories" / "naturalstories_01.wav"
     audio.parent.mkdir(parents=True)
     audio.write_bytes(b"abc")
-    folder, log = open_session(tmp_path / "sessions", FakeClock(), Config(), audio, tmp_path / "stimuli",
+    folder, log = open_session(tmp_path / "sessions", FakeClock(), Config(bigscreen_settings=str(tmp_path / "none.json")),
+                               audio, tmp_path / "stimuli",
                                20, "x", {})
     log.close()
     info = json.loads((folder / "session.json").read_text())
@@ -151,9 +153,27 @@ def test_read_bigscreen_error_never_raises_and_never_leaks(tmp_path):
 
 def test_bigscreen_warnings(tmp_path):
     from pupilrig.app import bigscreen_warnings
-    assert bigscreen_warnings({"et_smoothing_enabled": False}) == []
-    assert any("smoothing" in w for w in bigscreen_warnings({"et_smoothing_enabled": True}))
-    assert any("nope" in w for w in bigscreen_warnings({"error": "nope"}))
+    from pupilrig.app import BIGSCREEN_ET, BIGSCREEN_TOP
+    full = {k: 1 for k in BIGSCREEN_TOP + BIGSCREEN_ET} | {"et_smoothing_enabled": False}
+    assert bigscreen_warnings(full) == []
+    assert any("smoothing" in w for w in bigscreen_warnings(full | {"et_smoothing_enabled": True}))
+    assert bigscreen_warnings({"error": "nope"}) == ["warning: could not read Bigscreen settings: nope"]
+
+
+def test_bigscreen_warnings_name_missing_keys():
+    from pupilrig.app import BIGSCREEN_ET, BIGSCREEN_TOP, bigscreen_warnings
+    partial = {k: 0 for k in BIGSCREEN_TOP + BIGSCREEN_ET if k not in ("ipd_mm", "et_blink_mode")}
+    out = bigscreen_warnings(partial)
+    assert len(out) == 1 and "ipd_mm" in out[0] and "et_blink_mode" in out[0]
+
+
+def test_open_session_does_not_repeat_startup_warnings(tmp_path, capsys):
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"abc")
+    folder, log = open_session(tmp_path / "sessions", FakeClock(),
+                               Config(bigscreen_settings=str(tmp_path / "gone.json")), audio, tmp_path, 20, "x", {})
+    log.close()
+    assert "warning" not in capsys.readouterr().out
 
 
 def test_open_session_records_bigscreen_settings(tmp_path):
