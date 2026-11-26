@@ -13,6 +13,8 @@ PAGE_SIZE = 8
 MARK_R, MARK_W = 9, 36   # status marker radius, and the label indent it reserves
 ELLIPSIS = "…"
 ROW_H = 56
+PREV_X, NEXT_X, PAGE_BTN_W = 680, 920, 64   # page buttons; the "page n/m" text sits between them
+INFO_W = 688                                 # width left of Start for the selected-file and warning lines
 
 BG, FG, BTN, HI, WARN = (30, 30, 30), (230, 230, 230), (60, 60, 60), (70, 110, 170), (230, 170, 60)
 
@@ -68,9 +70,9 @@ class Selector:
               for row, i in enumerate(self._page_indices())]
         if self.pages > 1:
             if self.page > 0:
-                bs.append(Button(744, 20, 64, 52, "page", -1))
+                bs.append(Button(PREV_X, 20, PAGE_BTN_W, 52, "page", -1))
             if self.page < self.pages - 1:
-                bs.append(Button(920, 20, 64, 52, "page", 1))
+                bs.append(Button(NEXT_X, 20, PAGE_BTN_W, 52, "page", 1))
         bs += [Button(40 + j * 140, 580, 120, 64, "minutes", m) for j, m in enumerate(PRESETS)]
         bs += [Button(480, 580, 80, 64, "adjust", -5), Button(700, 580, 80, 64, "adjust", 5)]
         bs.append(Button(744, 670, 240, 72, "start"))
@@ -109,7 +111,7 @@ class Selector:
         title = "Choose audio" if self.files else "No audio files in rig/stimuli/"
         d.text((40, 30), title, font=_font(36), fill=FG)
         if self.pages > 1:
-            d.text((864, 46), f"page {self.page + 1}/{self.pages}", font=f, fill=FG, anchor="mm")
+            d.text(((PREV_X + PAGE_BTN_W + NEXT_X) // 2, 46), f"page {self.page + 1}/{self.pages}", font=f, fill=FG, anchor="mm")
         for b in self.buttons():
             if b.action == "file":
                 on, label = b.arg == self.selected, _fit(d, self.files[b.arg], f, b.w - 32 - MARK_W)
@@ -129,8 +131,13 @@ class Selector:
             d.text((tx, b.y + b.h // 2), label, font=f, fill=FG, anchor="lm")
         d.text((40, 545), "Session length", font=f, fill=FG, anchor="lm")
         d.text((630, 612), f"{self.minutes} min", font=f, fill=FG, anchor="mm")
+        if self.selected is not None:   # the selection may be on another page: always say what Start plays
+            small = _font(24)
+            d.text((40, 682), _fit(d, f"Selected: {self.files[self.selected]}", small, INFO_W), font=small,
+                   fill=FG, anchor="lm")
         if self.warning:
-            d.text((40, 706), self.warning, font=f, fill=WARN, anchor="lm")
+            small = _font(22)
+            d.text((40, 726), _fit(d, self.warning, small, INFO_W), font=small, fill=WARN, anchor="lm")
         return img
 
 

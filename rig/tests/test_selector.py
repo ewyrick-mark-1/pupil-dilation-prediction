@@ -129,3 +129,20 @@ def test_fit_truncates_with_ellipsis_to_width():
     assert _fit(d, "a.wav", f, 400) == "a.wav"
     out = _fit(d, "x" * 100, f, 300)
     assert out.endswith(ELLIPSIS) and d.textlength(out, font=f) <= 300
+
+
+def test_page_indicator_fits_between_page_buttons():
+    from PIL import Image, ImageDraw
+    from pupilrig.selector import PAGE_BTN_W, PREV_X, NEXT_X, _font
+    d = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    assert d.textlength("page 99/99", font=_font(28)) + 8 <= NEXT_X - (PREV_X + PAGE_BTN_W)
+
+
+def test_selected_file_is_shown_even_when_its_page_is_not():
+    sel = Selector([f"f{i}.wav" for i in range(20)])
+    press(sel, "file", 3)
+    before = sel.render().crop((40, 662, 728, 702)).tobytes()
+    press(sel, "page", 1)
+    assert sel.render().crop((40, 662, 728, 702)).tobytes() == before   # same "Selected: f3.wav" line
+    press(sel, "file", 9)
+    assert sel.render().crop((40, 662, 728, 702)).tobytes() != before

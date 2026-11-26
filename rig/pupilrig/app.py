@@ -153,7 +153,7 @@ class ProblemTracker:
 
 def _gaze_warning(reader, now):
     if reader.latest is None or now - reader.last_change_ns > 2e9:
-        return "No eye data - is the headset on and the Bigscreen software running?"
+        return "No eye data - is the headset on and Bigscreen running?"
     if reader.latest[2] != 1:
         return "Eye tracking not valid - check headset fit."
     return ""
