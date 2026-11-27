@@ -33,8 +33,10 @@ Pinned commit: `4700daad696e942f5aba23c957a7423d0de66612` (2025-05-13,
 "update alignment").
 
 - Audio: `naturalstories/audio/1.wav` … `10.wav`. Each is mono, 16-bit,
-  44.1 kHz, and 4.5–6.5 min long, about 56 min in total. Copy the ones
-  you want into `rig/stimuli/` (e.g. `naturalstories_01.wav`).
+  44.1 kHz, and 4.5–6.5 min long, about 56 min in total. They live in
+  `rig/stimuli/naturalstories/` as `naturalstories_NN.wav`, each with its
+  `naturalstories_NN.TextGrid` beside it: plain copies of `audio/N.wav` and
+  `audio/N_aligned.TextGrid`, unchanged so their SHA-256 matches (see `SOURCE.md` there).
 - Word timings: `naturalstories/audio/N_aligned.TextGrid`. These have
   `words` and `phones` tiers. Word labels are `WORD / story.position`,
   sometimes with a `.word` suffix (`IF / 1.1`, `ADMIRAL / 9.344.word`;

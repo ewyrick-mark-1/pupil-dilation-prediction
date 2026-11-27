@@ -9,5 +9,6 @@ Source: https://github.com/languageMIT/naturalstories at commit `4700daad696e942
 - `naturalstories_NN.TextGrid` = `audio/N_aligned.TextGrid` (`words` + `phones` tiers;
   word labels `WORD / story.position`, sometimes with a `.word` suffix)
 
-Rebuild with `rig/.venv/Scripts/python rig/tools/import_naturalstories.py`.
+To rebuild, copy `audio/N.wav` to `naturalstories_NN.wav` and `audio/N_aligned.TextGrid` to
+`naturalstories_NN.TextGrid` (NN = two-digit story number), unchanged, so the SHA-256 matches.
 Audio files are not committed; this file is.
