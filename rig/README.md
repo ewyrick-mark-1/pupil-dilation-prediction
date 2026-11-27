@@ -78,6 +78,8 @@ A manual stop during the baseline or end flashes still ends the session with the
     `callback_time`), `audio_end`/`audio_stopped`, `audio_error`,
     `audio_status` (PortAudio underrun/overflow flags), `audio_phase_end`
     (detail = why audio ended: `audio_end`/`time_limit`).
+  - `system_volume` (detail = the Windows master volume locked at Start, 0-1);
+    `volume_changed` (detail = level/mute found and the level restored; checked every second).
   - `mind_wander`; `mind_wander_ignored` (A pressed during audio but
     rejected by the 1 s debounce).
   - `gaze_gap_start`/`gaze_gap_end`.
@@ -95,8 +97,9 @@ A manual stop during the baseline or end flashes still ends the session with the
   - `error`, `session_end` (detail = end reason).
 - `session.json`: audio file, `audio_path` (relative to `stimuli/`) + SHA-256, a `bigscreen`
   block (whitelisted eye-tracking settings from `beyond_settings.json`, never the token), settings, rig commit, Python version,
-  start time pair, HMD display frequency and vsync-to-photons time, and the
-  audio device, host API, sample rate and channels.
+  start time pair, HMD display frequency and vsync-to-photons time, the
+  audio device, host API, sample rate and channels, and `system_volume` (locked level, whether it
+  came from config, and the level/mute found before locking).
 
 ## Settings
 
@@ -107,6 +110,14 @@ Audio goes to the Windows WASAPI default output device if there is one
 (otherwise sounddevice's default). Set `audio_device` to a substring of a
 device name (e.g. `"Beyond"`) to pick another; a name matching nothing stops
 the session with `audio_error`.
+
+Volume: set `system_volume` (Windows master volume, 0-1) in `rig/config.json` once you have picked a
+comfortable level, and never change it. At Start the rig sets the playback device to that level,
+unmutes it, and restores it if anything changes it mid-session (logged as `volume_changed`). Without
+it, each session locks whatever level Windows is at (a startup warning says so). If the volume cannot
+be set, the session ends with `audio_error`. Turn off Windows audio enhancements (Settings > Sound >
+the output device > Audio enhancements: Off) and use the same headphones every session: the rig cannot
+see either.
 
 ## Hardware checks
 

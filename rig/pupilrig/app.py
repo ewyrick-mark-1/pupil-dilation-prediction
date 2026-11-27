@@ -17,9 +17,11 @@ from .gaze_reader import (EYE_COLUMNS, FMT, NAME, GazeReader, GazeSourceMissing,
 from .history import recorded_status
 from .selector import Selector
 from .session import AUDIO, DONE, SELECT, Session
+from .volume import VolumeLock, open_endpoint
 
 RIG_DIR = Path(__file__).resolve().parent.parent
 AUDIO_EXTS = {".wav", ".flac", ".mp3", ".ogg"}
+VOLUME_CHECK_NS = 1_000_000_000
 
 
 def find_stimuli(folder):
@@ -194,6 +196,9 @@ def main(argv=None):
 
     for w in bigscreen_warnings(read_bigscreen(cfg.bigscreen_settings)):
         print(w)
+    if cfg.system_volume is None:
+        print("warning: system_volume is not set in config.json, so each session locks Windows' volume "
+              "at whatever it is when Start is pressed. Set it (0-1) to keep sessions identical.")
 
     from .audio import AudioPlayer
     from .vr import INPUT_WARNING, VR, VRUnavailable
@@ -218,6 +223,7 @@ def main(argv=None):
         mw = EdgeDebouncer(int(cfg.mw_debounce_s * 1e9))
         hold = HoldDetector(int(cfg.stop_hold_s * 1e9))
         prev_mw = False
+        volume, next_volume_check = None, 0
         frames = FrameTracker()
         inputs = ProblemTracker("input_problem", "input_ok")
         _check_input(vr, clock, INPUT_WARNING)
@@ -249,7 +255,18 @@ def main(argv=None):
                         reader.set_sink(log.eye, log.event)
                         vr.hide_panel()
                         session.start(log, path, selector.minutes * 60)
-                        add_session_info(folder, {"audio": audio.info})
+                        extra = {"audio": audio.info}
+                        if session.running:
+                            try:
+                                volume = VolumeLock(open_endpoint(audio.info["device"]), cfg.system_volume)
+                                extra["system_volume"] = volume.apply()
+                                session.log.event(clock.now_ns(), "system_volume", f"{volume.target:.3f}")
+                            except Exception as e:
+                                volume = None
+                                msg = f"{type(e).__name__}: {e}"
+                                extra["system_volume"] = {"error": msg}
+                                session.end("audio_error", f"system volume: {msg}")
+                        add_session_info(folder, extra)
                         break
                     vr.show_panel(selector.render())
                 if session.state == SELECT:
@@ -279,6 +296,16 @@ def main(argv=None):
                 session.end("gaze_lost")
             if session.running and session.log.error is not None:
                 session.end("crash", f"event log writer failed: {session.log.error!r}")
+
+            if session.running and volume is not None and now >= next_volume_check:
+                next_volume_check = now + VOLUME_CHECK_NS
+                try:
+                    found = volume.check()
+                    if found:
+                        session.log.event(now, "volume_changed", found)
+                except Exception as e:
+                    volume = None   # can no longer hold it: say so once, keep recording
+                    session.log.event(now, "error", f"system volume check failed: {type(e).__name__}: {e}")
 
             session.tick()
             err = vr.frame()
