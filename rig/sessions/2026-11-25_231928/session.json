@@ -1,0 +1,43 @@
+{
+  "audio_file": "naturalstories_01.wav",
+  "audio_sha256": "2d9db98ec4dd914ef1ae8047f73af66f1ab6e716aae3bf2a3ba700667aa6ec95",
+  "session_minutes": 20,
+  "gray_level": 128,
+  "config": {
+    "gray_level": 128,
+    "dot_level": 0,
+    "dot_radius_deg": 0.3,
+    "adapt_s": 10,
+    "flash_count": 3,
+    "flash_on_s": 0.2,
+    "flash_interval_s": 5.0,
+    "post_baseline_s": 5,
+    "clock_sync_s": 10.0,
+    "mw_debounce_s": 1.0,
+    "stop_hold_s": 2.0,
+    "gaze_gap_s": 2.0,
+    "gaze_lost_s": 60.0,
+    "default_minutes": 20,
+    "mw_button_bit": 7,
+    "stop_button_bit": 7,
+    "audio_device": null,
+    "panel_flip_y": true
+  },
+  "rig_commit": "007042d27c7df3031c5e251c96daa9c7145d848a",
+  "python": "3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]",
+  "steamvr": "2.18.4",
+  "display_timing": {
+    "display_frequency_hz": 75.00003051757812,
+    "seconds_from_vsync_to_photons": 0.0020000000949949026
+  },
+  "shm_name": "VRCFTMemmapData",
+  "shm_format": "=10fqi4f",
+  "start_wall_ns": 1795666768191344600,
+  "start_perf_ns": 12068869102300,
+  "audio": {
+    "device": "Speakers (Realtek(R) Audio)",
+    "host_api": "Windows WASAPI",
+    "samplerate": 44100,
+    "channels": 1
+  }
+}

@@ -1,6 +1,5 @@
 .venv/
 __pycache__/
-sessions/
 stimuli/**
 !stimuli/**/
 !stimuli/.gitkeep
