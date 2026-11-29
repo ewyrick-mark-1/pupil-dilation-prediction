@@ -1,0 +1,66 @@
+{
+  "audio_file": "naturalstories_10.wav",
+  "audio_path": "naturalstories/naturalstories_10.wav",
+  "audio_sha256": "6fae1f5c672db8e1776210aa525e35bd4b90340a2fe0b5fedfcbe87efdbb5a95",
+  "session_minutes": 10,
+  "gray_level": 128,
+  "config": {
+    "gray_level": 128,
+    "dot_level": 0,
+    "dot_radius_deg": 0.3,
+    "adapt_s": 120.0,
+    "flash_count": 3,
+    "flash_on_s": 0.2,
+    "flash_interval_s": 5.0,
+    "post_baseline_s": 30.0,
+    "clock_sync_s": 10.0,
+    "mw_debounce_s": 1.0,
+    "stop_hold_s": 2.0,
+    "gaze_gap_s": 2.0,
+    "gaze_lost_s": 60.0,
+    "default_minutes": 20,
+    "audio_device": null,
+    "system_volume": 0.65,
+    "bigscreen_settings": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Bigscreen Beyond Driver\\bin\\beyond_settings.json",
+    "panel_flip_y": true
+  },
+  "rig_commit": "90295b3b98a0e5dfe0f414ddb960a33a99f98fec",
+  "python": "3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]",
+  "steamvr": "2.18.4",
+  "display_timing": {
+    "display_frequency_hz": 75.00003051757812,
+    "seconds_from_vsync_to_photons": 0.0020000000949949026
+  },
+  "bigscreen": {
+    "refresh_rate": "75hz",
+    "brightness": 99,
+    "ipd_mm": 65,
+    "overdrive": false,
+    "et_enabled": true,
+    "et_smoothing_enabled": false,
+    "et_smoothing_intensity": 0.800000011920929,
+    "et_blink_mode": 1,
+    "et_left_eye_enabled": true,
+    "et_right_eye_enabled": true,
+    "et_use_cpu": false,
+    "et_selected_model": "s3://bigscreen-eye-training-v1/8221532422361/gaze_capture/2026-09-12_17-15-52/v0.3.3-beta.model",
+    "et_publish_memmap": true,
+    "et_require_steamvr_presence": true
+  },
+  "shm_name": "VRCFTMemmapData",
+  "shm_format": "=10fqi4f",
+  "start_wall_ns": 1795913741991888400,
+  "start_perf_ns": 39301470887800,
+  "audio": {
+    "device": "Speakers (Realtek(R) Audio)",
+    "host_api": "Windows WASAPI",
+    "samplerate": 44100,
+    "channels": 1
+  },
+  "system_volume": {
+    "level": 0.65,
+    "from_config": true,
+    "level_before": 0.6499999761581421,
+    "muted_before": false
+  }
+}
