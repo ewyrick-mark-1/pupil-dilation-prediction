@@ -14,11 +14,12 @@ eye = eye.drop_duplicates("tracker_ts_ms")
 
 fig, axes = plt.subplots(3, 1, figsize=(16, 9), sharex=True)
 both_bad = True
+any_blink = blink_mask(eye.t_s, eye.left_closed) | blink_mask(eye.t_s, eye.right_closed)
 for ax, side in zip(axes, ("left", "right")):
     t, pupil = eye.t_s.to_numpy(), eye[f"{side}_pupil_mm"].to_numpy()
     closed = closed_mask(eye[f"{side}_closed"])
     spike = spike_mask(pupil) & ~closed
-    blink = blink_mask(t, eye[f"{side}_closed"]) & ~closed & ~spike
+    blink = any_blink & ~closed & ~spike
     kept = ~(closed | spike | blink)
     both_bad = both_bad & ~kept
     w = (t >= t0) & (t <= t1)

@@ -34,10 +34,6 @@ def blink_mask(t, closed):
     return blink
 
 
-def bad_mask(t, closed, pupil):
-    return closed_mask(closed) | spike_mask(pupil) | blink_mask(t, closed)
-
-
 def combine_eyes(left, right, left_bad, right_bad):
     """Mean of the eyes after removing each eye's median offset; one eye where the other is bad; NaN where both are."""
     left_med, right_med = np.median(left[~left_bad]), np.median(right[~right_bad])
@@ -60,6 +56,7 @@ def resample(t, x):
 def clean_pupil(eye):
     """Cleaned pupil trace (mm), both eyes combined, on an even RATE_HZ grid: returns (t, pupil)."""
     eye = eye.drop_duplicates("tracker_ts_ms")
-    bad = {s: bad_mask(eye.t_s, eye[f"{s}_closed"], eye[f"{s}_pupil_mm"]) for s in ("left", "right")}
+    blink = blink_mask(eye.t_s, eye.left_closed) | blink_mask(eye.t_s, eye.right_closed)  # blinks are bilateral
+    bad = {s: closed_mask(eye[f"{s}_closed"]) | spike_mask(eye[f"{s}_pupil_mm"]) | blink for s in ("left", "right")}
     x = combine_eyes(eye.left_pupil_mm.to_numpy(), eye.right_pupil_mm.to_numpy(), bad["left"], bad["right"])
     return resample(eye.t_s, x)
