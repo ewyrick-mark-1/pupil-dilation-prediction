@@ -1,6 +1,0 @@
-__pycache__/
-dataset.csv
-word_order.csv
-natural_stories.sentitems
-checkpoint_fits.csv
-*.png
