@@ -1,4 +1,7 @@
-"""Check 12: is the surprisal effect explained by how the words were spoken (loudness, pitch, sound level)?"""
+"""Check 12: is the surprisal effect explained by how the words were spoken (loudness, pitch, sound level)?
+
+Run from analysis/: python -m checks.check_acoustics
+"""
 import pandas as pd
 
 from data import load_all
