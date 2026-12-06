@@ -6,12 +6,12 @@ import pandas as pd
 
 from data import load_all
 from deconv import jackknife_ci, pupil_kernel
-from model import fit_model
+from model import ALL_CONTROLS, fit_model
 
 data = load_all()
 low, high = pd.concat([w for _, _, w in data]).surprisal.quantile([0.125, 0.875])  # middle of each outer quartile
 lags = np.linspace(-1, 3, 401)
-fits = {(align, controls): fit_model(data, align, controls) for align in ("start", "end") for controls in (False, True)}
+fits = {(align, controls): fit_model(data, align, ALL_CONTROLS if controls else []) for align in ("start", "end") for controls in (False, True)}
 
 # Figure 1: word and surprisal coefficients, each model's estimate with its 95% interval
 fig, axes = plt.subplots(1, 2, figsize=(12, 3.5))

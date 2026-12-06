@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 
 from data import load_all
 from deconv import jackknife_ci
-from model import fit_model
+from model import ALL_CONTROLS, fit_model
 
 TMAX = [0.5, 0.7, 0.93, 1.2, 1.5, 2.0, 2.5]  # assumed response peak times (s); 0.93 is Hoeks & Levelt
 
@@ -15,7 +15,7 @@ for controls in (False, True):
         rs = []
         print(f"aligned to word {align}, {'with' if controls else 'without'} controls:")
         for tmax in TMAX:
-            _, coef, loo, _, r = fit_model(data, align, controls, tmax)
+            _, coef, loo, _, r = fit_model(data, align, ALL_CONTROLS if controls else [], tmax)
             ci = jackknife_ci(loo)
             rs.append(r)
             print(f"  peak {tmax:.2f} s  held-out r {r:+.4f}  word {coef[0]:+.4f} ± {ci[0]:.4f}"
