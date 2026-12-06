@@ -35,26 +35,33 @@ def design(t, groups):
     return X
 
 
-def fit(sessions):
-    """Least-squares response curves pooled over sessions, each session with its own constant.
+def predictor(t, times, values):
+    """One model column: an impulse of size `values` at each event time, convolved with pupil_kernel."""
+    impulses = np.zeros(len(t))
+    i = np.round((np.asarray(times) - t[0]) * OUT_HZ).astype(int)
+    ok = (i >= 0) & (i < len(t))
+    np.add.at(impulses, i[ok], np.asarray(values, dtype=float)[ok])
+    return np.convolve(impulses, pupil_kernel(np.arange(0, 4, 1 / OUT_HZ)))[: len(t)]
 
-    sessions: list of (t, pupil, groups). Returns curves[n_groups, n_lags] in mm.
+
+def fit(sessions):
+    """Least squares pooled over sessions, each session with its own constant.
+
+    sessions: list of (X, pupil), X with one column per predictor. Returns one coefficient per column of X.
     """
     Xs, ys = [], []
-    for s, (t, pupil, groups) in enumerate(sessions):
-        X = design(t, groups)
-        const = np.zeros((len(t), len(sessions)), dtype=np.float32)
+    for s, (X, pupil) in enumerate(sessions):
+        const = np.zeros((len(pupil), len(sessions)), dtype=np.float32)
         const[:, s] = 1
         Xs.append(np.hstack([X, const]))
         ys.append(pupil)
     X, y = np.vstack(Xs), np.concatenate(ys)
     ok = ~np.isnan(y)
-    coef = np.linalg.lstsq(X[ok], y[ok], rcond=None)[0]
-    return coef[: -len(sessions)].reshape(-1, len(LAGS))
+    return np.linalg.lstsq(X[ok], y[ok], rcond=None)[0][: -len(sessions)]
 
 
 def jackknife(sessions):
-    """The fit leaving out each session in turn: returns loo[n_sessions, n_groups, n_lags]."""
+    """The fit leaving out each session in turn: returns loo[n_sessions, n_coefficients]."""
     return np.array([fit(sessions[:i] + sessions[i + 1:]) for i in range(len(sessions))])
 
 

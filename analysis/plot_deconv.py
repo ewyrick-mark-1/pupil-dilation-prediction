@@ -5,23 +5,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from clean import clean_pupil
-from deconv import LAGS, audio_only, fit, jackknife, jackknife_ci
+from data import load_all
+from deconv import LAGS, design, fit, jackknife, jackknife_ci
 from epochs import epochs
-from load import load_session
-from prepare import OUT_HZ, prepare
-from words import session_words
+from prepare import OUT_HZ
 
 ALIGN = sys.argv[1] if len(sys.argv) > 1 else "start"  # time-lock words to their "start" or "end"
-EXCLUDE = {"2026-11-25_231928"}  # session 01: older rig settings and closedness signal
 NAMES = ["low surprisal (bottom 25%)", "middle 50%", "high surprisal (top 25%)"]
 
-data = []
-for path in sorted(Path("../rig/sessions").iterdir()):
-    if path.name not in EXCLUDE:
-        eye, events, meta = load_session(path)
-        t, y = prepare(*clean_pupil(eye))  # filter the whole session, so the filters' edge effects stay outside the audio
-        data.append((t, audio_only(t, y, events), session_words(events, meta)))
+data = load_all()
 low, high = pd.concat([w for _, _, w in data]).surprisal.quantile([0.25, 0.75])
 
 
@@ -29,8 +21,8 @@ def group(w):
     return [w[w.surprisal <= low], w[(w.surprisal > low) & (w.surprisal < high)], w[w.surprisal >= high]]
 
 
-sessions = [(t, y, [g[ALIGN] for g in group(w)]) for t, y, w in data]
-curves, loo = fit(sessions), jackknife(sessions)
+sessions = [(design(t, [g[ALIGN] for g in group(w)]), y) for t, y, w in data]
+curves, loo = fit(sessions).reshape(3, -1), jackknife(sessions).reshape(len(sessions), 3, -1)
 ci = jackknife_ci(loo)
 diff, diff_ci = curves[2] - curves[0], jackknife_ci(loo[:, 2] - loo[:, 0])
 lags = LAGS / OUT_HZ
