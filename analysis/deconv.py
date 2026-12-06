@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.stats import t as t_dist
 
 from prepare import OUT_HZ
 
@@ -43,3 +44,15 @@ def fit(sessions):
     ok = ~np.isnan(y)
     coef = np.linalg.lstsq(X[ok], y[ok], rcond=None)[0]
     return coef[: -len(sessions)].reshape(-1, len(LAGS))
+
+
+def jackknife(sessions):
+    """The fit leaving out each session in turn: returns loo[n_sessions, n_groups, n_lags]."""
+    return np.array([fit(sessions[:i] + sessions[i + 1:]) for i in range(len(sessions))])
+
+
+def jackknife_ci(loo):
+    """Half-width of the 95% interval from leave-one-out estimates (jackknife standard error x t quantile)."""
+    n = len(loo)
+    se = np.sqrt((n - 1) / n * ((loo - loo.mean(axis=0)) ** 2).sum(axis=0))
+    return se * t_dist.ppf(0.975, n - 1)
