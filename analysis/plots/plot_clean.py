@@ -6,6 +6,7 @@ import numpy as np
 
 from clean import RATE_HZ, blink_mask, clean_pupil, closed_mask, spike_mask
 from load import load_session
+from words import story_number
 
 path = Path(sys.argv[1])
 t0, t1 = (float(a) for a in sys.argv[2:4]) if len(sys.argv) > 2 else (0, float("inf"))
@@ -38,4 +39,5 @@ axes[2].set(ylabel="pupil (mm)", xlabel="time (s)")
 axes[2].legend(loc="upper right", ncol=3)
 axes[0].set(title=f"{path.name}  (percentages: whole session)")
 Path("figures").mkdir(exist_ok=True)
-fig.savefig(f"figures/{path.name}_mask_{t0:g}-{t1:g}.png", dpi=110, bbox_inches="tight")
+span = "full" if t1 == float("inf") else f"{t0:g}-{t1:g}s"
+fig.savefig(f"figures/story{story_number(meta):02d}_cleaning_{span}.png", dpi=110, bbox_inches="tight")

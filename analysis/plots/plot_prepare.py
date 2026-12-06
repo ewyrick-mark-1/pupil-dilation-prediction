@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 
 from clean import clean_pupil
 from load import load_session
+from words import story_number
 from prepare import HIGHPASS_HZ, LOWPASS_HZ, OUT_HZ, highpass, lowpass, prepare
 
 path = Path(sys.argv[1])
@@ -29,4 +30,5 @@ for ax in axes:
 axes[0].set(title=path.name)
 axes[2].set(xlabel="time (s)")
 Path("figures").mkdir(exist_ok=True)
-fig.savefig(f"figures/{path.name}_prepare_{t0:g}-{t1:g}.png", dpi=110, bbox_inches="tight")
+span = "full" if t1 == float("inf") else f"{t0:g}-{t1:g}s"
+fig.savefig(f"figures/story{story_number(meta):02d}_filtering_{span}.png", dpi=110, bbox_inches="tight")

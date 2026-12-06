@@ -11,10 +11,15 @@ HERE = Path(__file__).parent
 SURPRISAL = HERE / "../surprisal-rt/dataset.csv"  # GPT-2 surprisal per (item, zone)
 
 
+def story_number(meta):
+    """The Natural Stories story a session played (naturalstories_02.wav -> 2)."""
+    audio = meta.get("audio_path", meta.get("audio_file"))  # session 01 predates audio_path
+    return int(re.search(r"(\d+)\.wav$", audio)[1])
+
+
 def session_words(events, meta):
     """Words of the session's story with start/end on the rig clock (s, same axis as eye.t_s) and GPT-2 surprisal."""
-    audio = meta.get("audio_path", meta.get("audio_file"))  # session 01 predates audio_path
-    story = int(re.search(r"(\d+)\.wav$", audio)[1])
+    story = story_number(meta)
     audio_onset = events.t_s[events.event == "audio_onset"].item()
     words = add_acoustics(read_words(AUDIO / f"{story}_aligned.TextGrid"), story)
     words["file_start"], words["file_end"] = words.start, words.end  # s into the audio file

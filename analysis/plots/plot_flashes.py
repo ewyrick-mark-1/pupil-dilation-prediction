@@ -4,6 +4,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 
 from load import load_session
+from words import story_number
 
 path = Path(sys.argv[1])
 eye, events, meta = load_session(path)
@@ -20,4 +21,4 @@ axes[0][0].set(ylabel="pupil (mm)")
 axes[0][0].legend()
 fig.suptitle(path.name)
 Path("figures").mkdir(exist_ok=True)
-fig.savefig(f"figures/{path.name}_flashes.png", dpi=120, bbox_inches="tight")
+fig.savefig(f"figures/story{story_number(meta):02d}_flash_responses.png", dpi=120, bbox_inches="tight")
