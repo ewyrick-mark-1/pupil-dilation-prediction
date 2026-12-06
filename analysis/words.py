@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from acoustics import AUDIO, add_acoustics
@@ -20,4 +21,5 @@ def session_words(events, meta):
     words[["start", "end"]] += audio_onset  # rig clock
     corpus = pd.read_csv(SURPRISAL, usecols=["item", "zone", "word", "surprisal", "word_len", "log_freq"])
     corpus = corpus.rename(columns={"word": "text"})  # the corpus spelling, with punctuation ("earth.")
+    corpus["unigram"] = -corpus.log_freq * np.log2(10)  # context-free surprisal: -log2 count, in bits up to a constant
     return words.merge(corpus, on=["item", "zone"], how="left", validate="one_to_one")

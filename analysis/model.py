@@ -7,7 +7,7 @@ from prepare import OUT_HZ
 
 ALIGN, TMAX, PRESS_MASK = "end", 1.2, (15, 5)  # primary analysis spec, fixed 2026-12-05 (see primary.py)
 PAUSE_S = 0.2  # a silence between words at least this long counts as a pause
-MEASURES = ["word_len", "log_freq", "duration", "loudness_prominence", "pitch_prominence"]  # per-word, centred
+MEASURES = ["word_len", "log_freq", "duration", "loudness_prominence", "pitch_prominence", "unigram"]  # per-word, centred
 ALL_CONTROLS = ["word_len", "log_freq", "duration", "pause", "sentence end"]  # lexical and boundary controls
 ACOUSTIC_CONTROLS = ["loudness_prominence", "pitch_prominence", "envelope"]  # check 12
 
