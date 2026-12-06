@@ -43,13 +43,18 @@ def design(t, groups, lags=LAGS):
     return X
 
 
+def smear(signal, tmax=KERNEL_TMAX):
+    """Convolve a signal on the OUT_HZ grid with pupil_kernel: the pupil trace it would drive."""
+    return np.convolve(signal, pupil_kernel(np.arange(0, 8, 1 / OUT_HZ), tmax))[: len(signal)]  # 8 s covers tmax up to ~2.5 s
+
+
 def predictor(t, times, values, tmax=KERNEL_TMAX):
     """One model column: an impulse of size `values` at each event time, convolved with pupil_kernel."""
     impulses = np.zeros(len(t))
     i = np.round((np.asarray(times) - t[0]) * OUT_HZ).astype(int)
     ok = (i >= 0) & (i < len(t))
     np.add.at(impulses, i[ok], np.asarray(values, dtype=float)[ok])
-    return np.convolve(impulses, pupil_kernel(np.arange(0, 8, 1 / OUT_HZ), tmax))[: len(t)]  # 8 s covers tmax up to ~2.5 s
+    return smear(impulses, tmax)
 
 
 def fit(sessions):

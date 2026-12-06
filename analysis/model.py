@@ -1,12 +1,15 @@
 import numpy as np
 import pandas as pd
 
-from deconv import KERNEL_TMAX, fit, held_out_r, jackknife, predictor
+from acoustics import envelope
+from deconv import KERNEL_TMAX, fit, held_out_r, jackknife, predictor, smear
+from prepare import OUT_HZ
 
 ALIGN, TMAX, PRESS_MASK = "end", 1.2, (15, 5)  # primary analysis spec, fixed 2026-12-05 (see primary.py)
 PAUSE_S = 0.2  # a silence between words at least this long counts as a pause
-MEASURES = ["word_len", "log_freq", "duration"]  # per-word controls, entered as centred values
-ALL_CONTROLS = [*MEASURES, "pause", "sentence end"]
+MEASURES = ["word_len", "log_freq", "duration", "loudness_prominence", "pitch_prominence"]  # per-word, centred
+ALL_CONTROLS = ["word_len", "log_freq", "duration", "pause", "sentence end"]  # lexical and boundary controls
+ACOUSTIC_CONTROLS = ["loudness_prominence", "pitch_prominence", "envelope"]  # check 12
 
 
 def event_times(w, kind):
@@ -26,6 +29,9 @@ def columns(t, w, align, mean, controls, tmax, surprisal=True):
     for c in controls:
         if c in MEASURES:
             cols.append(predictor(t, w[align], w[c] - mean[c], tmax))
+        elif c == "envelope":
+            loudness = envelope(t, w)
+            cols.append(smear(loudness - loudness.mean(), tmax) / OUT_HZ)  # / OUT_HZ: units mm per dB-second
         else:
             times = event_times(w, c)
             cols.append(predictor(t, times, np.ones(len(times)), tmax))
@@ -33,7 +39,7 @@ def columns(t, w, align, mean, controls, tmax, surprisal=True):
 
 
 def fit_model(data, align, controls, tmax=KERNEL_TMAX, surprisal=True):
-    """Fit on all sessions and leaving each out. controls: list of names from ALL_CONTROLS.
+    """Fit on all sessions and leaving each out. controls: names from ALL_CONTROLS or ACOUSTIC_CONTROLS.
 
     Returns (names, coef, loo[n_sessions, n_coef], centring means, held-out r per session).
     """
