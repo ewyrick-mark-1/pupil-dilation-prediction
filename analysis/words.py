@@ -17,5 +17,6 @@ def session_words(events, meta):
     audio_onset = events.t_s[events.event == "audio_onset"].item()
     words = read_words(TEXTGRIDS / f"{story}_aligned.TextGrid")
     words[["start", "end"]] += audio_onset  # TextGrid times are from the start of the audio file
-    surprisal = pd.read_csv(SURPRISAL, usecols=["item", "zone", "surprisal", "word_len", "log_freq"])
-    return words.merge(surprisal, on=["item", "zone"], how="left", validate="one_to_one")
+    corpus = pd.read_csv(SURPRISAL, usecols=["item", "zone", "word", "surprisal", "word_len", "log_freq"])
+    corpus = corpus.rename(columns={"word": "text"})  # the corpus spelling, with punctuation ("earth.")
+    return words.merge(corpus, on=["item", "zone"], how="left", validate="one_to_one")

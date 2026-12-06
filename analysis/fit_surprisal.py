@@ -1,17 +1,12 @@
-import numpy as np
-import pandas as pd
-
 from data import load_all
-from deconv import fit, jackknife, jackknife_ci, predictor
+from deconv import jackknife_ci
+from model import fit_model
 
 data = load_all()
-mean_surprisal = pd.concat([w for _, _, w in data]).surprisal.mean()
-
-for align in ("start", "end"):
-    sessions = [(np.column_stack([predictor(t, w[align], np.ones(len(w))),  # a word happened
-                                  predictor(t, w[align], w.surprisal - mean_surprisal)]), y)  # its surprisal, centred
-                for t, y, w in data]
-    coef, ci = fit(sessions), jackknife_ci(jackknife(sessions))
-    print(f"aligned to word {align}:")
-    for name, c, h in zip(["word (mm, average-surprisal word)", "surprisal (mm per bit)"], coef, ci):
-        print(f"  {name:34s} {c:+.5f}  95% CI [{c - h:+.5f}, {c + h:+.5f}]")
+for controls in (False, True):
+    for align in ("start", "end"):
+        names, coef, loo, _ = fit_model(data, align, controls)
+        ci = jackknife_ci(loo)
+        print(f"aligned to word {align}, {'with' if controls else 'without'} controls:")
+        for name, c, h in zip(names, coef, ci):
+            print(f"  {name:13s} {c:+.5f}  95% CI [{c - h:+.5f}, {c + h:+.5f}]{'  *' if abs(c) > h else ''}")
