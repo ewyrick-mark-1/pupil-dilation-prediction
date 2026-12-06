@@ -20,6 +20,14 @@ def audio_only(t, pupil, events):
     return np.where((t >= start) & (t <= end), pupil, np.nan)
 
 
+def mask_presses(t, pupil, events, before, after):
+    """NaN from `before` s before to `after` s after each mind-wandering press (drift noticed, then the press itself)."""
+    pupil = pupil.copy()
+    for press in events.t_s[events.event == "mind_wander"]:
+        pupil[(t >= press - before) & (t <= press + after)] = np.nan
+    return pupil
+
+
 def design(t, groups, lags=LAGS):
     """FIR design matrix: one column per (group, lag); column (g, k) counts group-g events that happened k samples ago.
 
