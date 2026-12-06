@@ -39,9 +39,9 @@ print(f"rotated: mean {null.mean():+.5f}, sd {null.std():.5f}, 95% of values wit
 print(f"rotations at least as large: one-sided p = {p_one:.3f}, two-sided p = {p_two:.3f} ({N} rotations)")
 
 fig, ax = plt.subplots(figsize=(8, 4))
-ax.hist(null, bins=40, color="0.7", label=f"surprisal rotated within story ({N}x)")
+ax.hist(null, bins=40, color="0.7", label=f"surprisal circularly shifted within story ({N}x)")
 ax.axvline(real, color="tab:orange", lw=2, label=f"real {real:+.4f} (one-sided p = {p_one:.3f})")
-ax.set(xlabel="surprisal effect (mm per bit)", ylabel="count", title="permutation test: chance-level surprisal effects")
+ax.set(xlabel="surprisal effect (mm per bit)", ylabel="count", title="circular-shift permutation test")
 ax.legend()
 Path("figures").mkdir(exist_ok=True)
 fig.savefig("figures/check_permutation.png", dpi=120, bbox_inches="tight")
