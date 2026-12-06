@@ -20,18 +20,18 @@ def audio_only(t, pupil, events):
     return np.where((t >= start) & (t <= end), pupil, np.nan)
 
 
-def design(t, groups):
+def design(t, groups, lags=LAGS):
     """FIR design matrix: one column per (group, lag); column (g, k) counts group-g events that happened k samples ago.
 
     t is an even OUT_HZ grid; groups is a list of event-time arrays (s, same clock as t).
     """
-    X = np.zeros((len(t), len(groups) * len(LAGS)), dtype=np.float32)
+    X = np.zeros((len(t), len(groups) * len(lags)), dtype=np.float32)
     for g, times in enumerate(groups):
         i = np.round((np.asarray(times) - t[0]) * OUT_HZ).astype(int)
-        for j, lag in enumerate(LAGS):
+        for j, lag in enumerate(lags):
             rows = i + lag
             rows = rows[(rows >= 0) & (rows < len(t))]
-            np.add.at(X[:, g * len(LAGS) + j], rows, 1)
+            np.add.at(X[:, g * len(lags) + j], rows, 1)
     return X
 
 
