@@ -22,15 +22,20 @@ def spike_mask(pupil):
     return ((pupil - median).abs() > SPIKE_MM).to_numpy()
 
 
-def blink_mask(t, closed):
-    """Blinks (closedness > BLINK_CLOSED for at least BLINK_S), widened by PAD_BEFORE and PAD_AFTER."""
+def blinks(t, closed):
+    """(start, end) times of blinks: closedness > BLINK_CLOSED for at least BLINK_S."""
     t = np.asarray(t)
     edges = np.diff(np.r_[0, (np.asarray(closed) > BLINK_CLOSED).astype(int), 0])
     starts, ends = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1) - 1
+    return [(t[s], t[e]) for s, e in zip(starts, ends) if t[e] - t[s] >= BLINK_S]
+
+
+def blink_mask(t, closed):
+    """Blinks widened by PAD_BEFORE and PAD_AFTER."""
+    t = np.asarray(t)
     blink = np.zeros(len(t), bool)
-    for s, e in zip(starts, ends):
-        if t[e] - t[s] >= BLINK_S:
-            blink |= (t >= t[s] - PAD_BEFORE) & (t <= t[e] + PAD_AFTER)
+    for start, end in blinks(t, closed):
+        blink |= (t >= start - PAD_BEFORE) & (t <= end + PAD_AFTER)
     return blink
 
 
