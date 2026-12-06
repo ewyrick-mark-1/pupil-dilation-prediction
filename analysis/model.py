@@ -3,6 +3,7 @@ import pandas as pd
 
 from deconv import KERNEL_TMAX, fit, held_out_r, jackknife, predictor
 
+ALIGN, TMAX, PRESS_MASK = "end", 1.2, (15, 5)  # primary analysis spec, fixed 2026-12-05 (see primary.py)
 PAUSE_S = 0.2  # a silence between words at least this long counts as a pause
 MEASURES = ["word_len", "log_freq", "duration"]  # per-word controls, entered as centred values
 ALL_CONTROLS = [*MEASURES, "pause", "sentence end"]
@@ -15,28 +16,31 @@ def event_times(w, kind):
     return w.end[w.text.str.contains(r"[.!?][\"']*$")]
 
 
-def columns(t, w, align, mean, controls, tmax):
-    """Predictors for one session: word, surprisal, then each control. Word measures are centred,
-    so 'word' is the response to an average word."""
-    cols = [predictor(t, w[align], np.ones(len(w)), tmax), predictor(t, w[align], w.surprisal - mean.surprisal, tmax)]
+def columns(t, w, align, mean, controls, tmax, surprisal=True):
+    """Predictors for one session: word, surprisal (unless surprisal=False), then each control.
+    Word measures are centred, so 'word' is the response to an average word."""
+    names = ["word", *(["surprisal"] if surprisal else []), *controls]
+    cols = [predictor(t, w[align], np.ones(len(w)), tmax)]
+    if surprisal:
+        cols.append(predictor(t, w[align], w.surprisal - mean.surprisal, tmax))
     for c in controls:
         if c in MEASURES:
             cols.append(predictor(t, w[align], w[c] - mean[c], tmax))
         else:
             times = event_times(w, c)
             cols.append(predictor(t, times, np.ones(len(times)), tmax))
-    return ["word", "surprisal", *controls], np.column_stack(cols)
+    return names, np.column_stack(cols)
 
 
-def fit_model(data, align, controls, tmax=KERNEL_TMAX):
+def fit_model(data, align, controls, tmax=KERNEL_TMAX, surprisal=True):
     """Fit on all sessions and leaving each out. controls: list of names from ALL_CONTROLS.
 
-    Returns (names, coef, loo[n_sessions, n_coef], centring means, held-out r).
+    Returns (names, coef, loo[n_sessions, n_coef], centring means, held-out r per session).
     """
     for _, _, w in data:
         w["duration"] = w.end - w.start
     mean = pd.concat([w for _, _, w in data])[["surprisal", *MEASURES]].mean()
-    built = [columns(t, w, align, mean, controls, tmax) for t, _, w in data]  # (names, X) per session
+    built = [columns(t, w, align, mean, controls, tmax, surprisal) for t, _, w in data]  # (names, X) per session
     sessions = [(X, y) for (_, X), (_, y, _) in zip(built, data)]
     loo = jackknife(sessions)
     return built[0][0], fit(sessions), loo, mean, held_out_r(sessions, loo)

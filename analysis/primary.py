@@ -7,16 +7,16 @@ Effect of interest: surprisal coefficient (mm per bit) with its leave-one-sessio
 """
 from data import load_all
 from deconv import jackknife_ci
-from model import ALL_CONTROLS, fit_model
+from model import ALIGN, ALL_CONTROLS, PRESS_MASK, TMAX, fit_model
 
-ALIGN, TMAX, CONTROLS, PRESS_MASK = "end", 1.2, [], (15, 5)
+CONTROLS = []
 
 
 def report(label, data, align=ALIGN, controls=CONTROLS, tmax=TMAX):
     names, coef, loo, _, r = fit_model(data, align, controls, tmax)
     c, h = coef[1], jackknife_ci(loo)[1]
     print(f"  {label:32s} surprisal {c:+.5f} mm/bit  95% CI [{c - h:+.5f}, {c + h:+.5f}]{'  *' if abs(c) > h else '   '}"
-          f"  word {coef[0]:+.4f} mm  held-out r {r:.4f}")
+          f"  word {coef[0]:+.4f} mm  held-out r {r.mean():.4f}")
 
 
 data = load_all(press_mask=PRESS_MASK)

@@ -14,5 +14,5 @@ for mask in MASKS:
     for controls in (False, True):
         names, coef, loo, _, r = fit_model(data, "end", ALL_CONTROLS if controls else [], TMAX)
         ci = jackknife_ci(loo)
-        print(f"  {'with' if controls else 'without'} controls: held-out r {r:.4f}  word {coef[0]:+.4f} ± {ci[0]:.4f}"
+        print(f"  {'with' if controls else 'without'} controls: held-out r {r.mean():.4f}  word {coef[0]:+.4f} ± {ci[0]:.4f}"
               f"  surprisal {coef[1]:+.5f} ± {ci[1]:.5f}{'  *' if abs(coef[1]) > ci[1] else ''}")

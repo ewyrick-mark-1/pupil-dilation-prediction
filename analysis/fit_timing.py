@@ -17,8 +17,8 @@ for controls in (False, True):
         for tmax in TMAX:
             _, coef, loo, _, r = fit_model(data, align, ALL_CONTROLS if controls else [], tmax)
             ci = jackknife_ci(loo)
-            rs.append(r)
-            print(f"  peak {tmax:.2f} s  held-out r {r:+.4f}  word {coef[0]:+.4f} ± {ci[0]:.4f}"
+            rs.append(r.mean())
+            print(f"  peak {tmax:.2f} s  held-out r {r.mean():+.4f}  word {coef[0]:+.4f} ± {ci[0]:.4f}"
                   f"  surprisal {coef[1]:+.5f} ± {ci[1]:.5f}{'  *' if abs(coef[1]) > ci[1] else ''}")
         ax.plot(TMAX, rs, "o-" if controls else "o--", label=f"{align}, {'with' if controls else 'without'} controls")
 ax.axhline(0, color="k", lw=0.5, ls=":")

@@ -74,13 +74,13 @@ def jackknife(sessions):
 
 
 def held_out_r(sessions, loo):
-    """Correlation between each session's pupil and its prediction from the fit that left it out (mean over sessions)."""
+    """Per session: correlation between its pupil and the prediction from the fit that left it out."""
     rs = []
     for (X, y), coef in zip(sessions, loo):
         ok = ~np.isnan(y)
         with np.errstate(all="ignore"):  # numpy 2.0 + macOS Accelerate warns spuriously on matmul; results are correct
             rs.append(np.corrcoef(X[ok] @ coef, y[ok])[0, 1])
-    return np.mean(rs)
+    return np.array(rs)
 
 
 def jackknife_ci(loo):
