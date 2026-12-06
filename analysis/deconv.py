@@ -4,6 +4,13 @@ from scipy.stats import t as t_dist
 from prepare import OUT_HZ
 
 LAGS = np.arange(-1 * OUT_HZ, 3 * OUT_HZ + 1)  # samples, -1 s to +3 s around each event
+KERNEL_N, KERNEL_TMAX = 10.1, 0.93  # Hoeks & Levelt (1993) pupil response: shape n, peak time (s)
+
+
+def pupil_kernel(t):
+    """Standard pupil response to a brief event (Erlang gamma t^n e^(-n t / tmax)), peak 1 at tmax, 0 before t=0."""
+    t = np.clip(np.asarray(t, dtype=float), 0, None)
+    return (t / KERNEL_TMAX) ** KERNEL_N * np.exp(KERNEL_N * (1 - t / KERNEL_TMAX))
 
 
 def audio_only(t, pupil, events):
