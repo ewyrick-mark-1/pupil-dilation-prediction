@@ -7,10 +7,10 @@ LAGS = np.arange(-1 * OUT_HZ, 3 * OUT_HZ + 1)  # samples, -1 s to +3 s around ea
 KERNEL_N, KERNEL_TMAX = 10.1, 0.93  # Hoeks & Levelt (1993) pupil response: shape n, peak time (s)
 
 
-def pupil_kernel(t):
+def pupil_kernel(t, tmax=KERNEL_TMAX):
     """Standard pupil response to a brief event (Erlang gamma t^n e^(-n t / tmax)), peak 1 at tmax, 0 before t=0."""
     t = np.clip(np.asarray(t, dtype=float), 0, None)
-    return (t / KERNEL_TMAX) ** KERNEL_N * np.exp(KERNEL_N * (1 - t / KERNEL_TMAX))
+    return (t / tmax) ** KERNEL_N * np.exp(KERNEL_N * (1 - t / tmax))
 
 
 def audio_only(t, pupil, events):
@@ -35,13 +35,13 @@ def design(t, groups):
     return X
 
 
-def predictor(t, times, values):
+def predictor(t, times, values, tmax=KERNEL_TMAX):
     """One model column: an impulse of size `values` at each event time, convolved with pupil_kernel."""
     impulses = np.zeros(len(t))
     i = np.round((np.asarray(times) - t[0]) * OUT_HZ).astype(int)
     ok = (i >= 0) & (i < len(t))
     np.add.at(impulses, i[ok], np.asarray(values, dtype=float)[ok])
-    return np.convolve(impulses, pupil_kernel(np.arange(0, 4, 1 / OUT_HZ)))[: len(t)]
+    return np.convolve(impulses, pupil_kernel(np.arange(0, 8, 1 / OUT_HZ), tmax))[: len(t)]  # 8 s covers tmax up to ~2.5 s
 
 
 def fit(sessions):
@@ -63,6 +63,16 @@ def fit(sessions):
 def jackknife(sessions):
     """The fit leaving out each session in turn: returns loo[n_sessions, n_coefficients]."""
     return np.array([fit(sessions[:i] + sessions[i + 1:]) for i in range(len(sessions))])
+
+
+def held_out_r(sessions, loo):
+    """Correlation between each session's pupil and its prediction from the fit that left it out (mean over sessions)."""
+    rs = []
+    for (X, y), coef in zip(sessions, loo):
+        ok = ~np.isnan(y)
+        with np.errstate(all="ignore"):  # numpy 2.0 + macOS Accelerate warns spuriously on matmul; results are correct
+            rs.append(np.corrcoef(X[ok] @ coef, y[ok])[0, 1])
+    return np.mean(rs)
 
 
 def jackknife_ci(loo):

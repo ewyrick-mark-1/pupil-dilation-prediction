@@ -5,7 +5,7 @@ from model import fit_model
 data = load_all()
 for controls in (False, True):
     for align in ("start", "end"):
-        names, coef, loo, _ = fit_model(data, align, controls)
+        names, coef, loo, _, _ = fit_model(data, align, controls)
         ci = jackknife_ci(loo)
         print(f"aligned to word {align}, {'with' if controls else 'without'} controls:")
         for name, c, h in zip(names, coef, ci):

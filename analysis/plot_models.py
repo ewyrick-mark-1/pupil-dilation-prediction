@@ -16,7 +16,7 @@ fits = {(align, controls): fit_model(data, align, controls) for align in ("start
 # Figure 1: word and surprisal coefficients, each model's estimate with its 95% interval
 fig, axes = plt.subplots(1, 2, figsize=(12, 3.5))
 for ax, (k, name, unit) in zip(axes, [(0, "word", "mm"), (1, "surprisal", "mm per bit")]):
-    for row, ((align, controls), (_, coef, loo, _)) in enumerate(fits.items()):
+    for row, ((align, controls), (_, coef, loo, _, _)) in enumerate(fits.items()):
         ax.errorbar(coef[k], row, xerr=jackknife_ci(loo)[k], fmt="o", capsize=4,
                     color="tab:orange" if controls else "tab:blue")
     ax.set_yticks(range(len(fits)), [f"{a}, {'with' if c else 'without'} controls" for a, c in fits])
@@ -28,7 +28,7 @@ fig.savefig("figures/model_coefficients.png", dpi=120, bbox_inches="tight")
 
 # Figure 2: implied pupil response to a low- and a high-surprisal word, each model
 fig, axes = plt.subplots(2, 2, figsize=(12, 7), sharex=True, sharey=True)
-for ax, ((align, controls), (_, coef, loo, mean)) in zip(axes.T.flat, fits.items()):
+for ax, ((align, controls), (_, coef, loo, mean, _)) in zip(axes.T.flat, fits.items()):
     for s, color in [(low, "tab:blue"), (high, "tab:orange")]:
         amplitude = lambda c: c[0] + c[1] * (s - mean.surprisal)  # word + surprisal effect, other measures at average
         curve = amplitude(coef) * pupil_kernel(lags)
