@@ -1,4 +1,4 @@
-"""Check 19: how steady was fixation, and could gaze shifts (which change the pupil's apparent size) explain the effect?
+"""How steady was fixation, and could gaze shifts (which change the pupil's apparent size) explain the effect?
 
 Gaze = Bigscreen's combined gaze direction, as horizontal / vertical angle (degrees) from straight ahead.
 Run from analysis/: python -m checks.check_gaze

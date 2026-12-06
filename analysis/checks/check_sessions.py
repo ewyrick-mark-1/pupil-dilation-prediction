@@ -1,4 +1,4 @@
-"""Check 3: is the surprisal effect present across sessions, or carried by a few? Primary model fit to each session alone.
+"""Is the surprisal effect present across sessions, or carried by a few? Primary model fit to each session alone.
 
 Run from analysis/: python -m checks.check_sessions
 """

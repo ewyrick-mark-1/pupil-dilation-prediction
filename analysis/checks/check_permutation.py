@@ -1,4 +1,4 @@
-"""Check 1: how big a surprisal effect does the pipeline produce by chance? Primary model refit with surprisal
+"""How big a surprisal effect does the pipeline produce by chance? Primary model refit with surprisal
 rotated within each story (each word gets the value of a word far away; the run-to-run structure of surprisal is kept).
 
 Run from analysis/: python -m checks.check_permutation

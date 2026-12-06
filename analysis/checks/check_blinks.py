@@ -1,4 +1,4 @@
-"""Check 20: do blinks follow surprising words, and does the surprisal effect survive taking blinks out?
+"""Do blinks follow surprising words, and does the surprisal effect survive taking blinks out?
 
 Blinks are partly voluntary, so this also covers a listener who knows the hypothesis shifting their blinks.
 Run from analysis/: python -m checks.check_blinks

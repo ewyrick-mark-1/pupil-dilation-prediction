@@ -1,4 +1,4 @@
-"""Check 2: does adding surprisal improve prediction of unseen sessions? (primary spec, word-only vs word + surprisal)
+"""Does adding surprisal improve prediction of unseen sessions? (primary spec, word-only vs word + surprisal)
 
 Run from analysis/: python -m checks.check_prediction
 """

@@ -1,4 +1,4 @@
-"""Check 4: does the primary result depend on filter or cleaning settings? Changes one setting at a time.
+"""Does the primary result depend on filter or cleaning settings? Changes one setting at a time.
 
 Run from analysis/: python -m checks.check_preprocessing
 """

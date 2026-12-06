@@ -1,4 +1,4 @@
-"""Check 14: is it contextual prediction (GPT-2 surprisal) or context-free rarity (unigram surprisal)?
+"""Is it contextual prediction (GPT-2 surprisal) or context-free rarity (unigram surprisal)?
 
 Unigram surprisal = -log2 of the word's Google Books count: how unexpected the word is with no context.
 Run from analysis/: python -m checks.check_unigram
