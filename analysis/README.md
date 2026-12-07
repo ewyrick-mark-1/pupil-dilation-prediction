@@ -22,9 +22,10 @@ Figures go to `figures/` (not committed).
 | `model.py` | the fixed-shape model and the primary spec (`ALIGN`, `TMAX`, `PRESS_MASK`) |
 | `data.py` | load all analysed sessions (02-10) ready for fitting |
 | `primary.py` | **the primary analysis** and its robustness table |
-| `plots/` | one figure per step: raw, flashes, cleaning, words, filtering, ERA, deconvolution, kernel, models, pauses |
+| `demo.ipynb` | walkthrough of one session, then the fit on all nine |
+| `plots/` | one figure per step: raw, flashes, cleaning, words, filtering, ERA, deconvolution, kernel, models, pauses, primary result |
 | `explore/` | model exploration: controls, response timing, mind-wandering mask |
-| `checks/` | robustness checks: prediction gain, preprocessing, per-session, acoustics |
+| `checks/` | robustness checks: prediction gain, preprocessing, per-session, acoustics, unigram, blinks, permutation, gaze |
 
 ## Primary analysis (fixed 2026-12-05)
 
